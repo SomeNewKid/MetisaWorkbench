@@ -2,10 +2,22 @@
 
 from __future__ import annotations
 
+import os
+import stat
+import subprocess
 import sys
+import time
 from datetime import timedelta
+from pathlib import Path
 
-from metisa_common.specification_models import MetisaSpecification
+from metisa_common.specification_models import (
+    DEFAULT_MAX_OUTPUT_ENTRIES,
+    DEFAULT_MAX_OUTPUT_MIB,
+    DEFAULT_MAX_TURNS,
+    DEFAULT_TIMEOUT_MINUTES,
+    LimitsSpecification,
+    MetisaSpecification,
+)
 from metisa_common.terminal_helper import (
     FAILURE_INDICATOR,
     terminal_status,
@@ -418,6 +430,7 @@ def run_metisa_container_workload_in_sandbox(
         )
 
         workload_container_name = metisa_workload_container.instance_name
+
         process = start_attached_docker_container(
             workload_container_name, interactive=sandbox_requirements.is_interactive
         )
@@ -434,7 +447,20 @@ def run_metisa_container_workload_in_sandbox(
             metisa_workload_container.secrets_key,
         )
 
-        return process.wait()
+        limits = specification.limits
+        if limits is None:
+            limits = LimitsSpecification(
+                timeout_minutes=DEFAULT_TIMEOUT_MINUTES,
+                max_output_mib=DEFAULT_MAX_OUTPUT_MIB,
+                max_output_entries=DEFAULT_MAX_OUTPUT_ENTRIES,
+                max_turns=DEFAULT_MAX_TURNS,
+            )
+
+        return _wait_for_workload(
+            process,
+            sandbox_context.host_output_path,
+            limits,
+        )
 
     finally:
         if sandbox_context is not None:
@@ -472,6 +498,87 @@ def run_metisa_container_workload_in_sandbox(
 
                 clean_up_secrets_files(all_containers)
                 clean_up_staged_sources(all_containers)
+
+
+def _wait_for_workload(
+    process: subprocess.Popen[str],
+    output_path: Path,
+    limits: LimitsSpecification,
+) -> int:
+    timeout_minutes = limits.timeout_minutes
+    timeout_seconds = timeout_minutes * 60
+    interval_seconds = 1
+    deadline = time.monotonic() + timeout_seconds
+    max_output_bytes = limits.max_output_mib * 1024 * 1024
+
+    while True:
+        remaining_seconds = deadline - time.monotonic()
+        if remaining_seconds <= 0:
+            raise TimeoutError(
+                f"Workload exceeded its {timeout_minutes}-minute timeout."
+            )
+
+        try:
+            exit_code = process.wait(timeout=min(interval_seconds, remaining_seconds))
+        except subprocess.TimeoutExpired:
+            if time.monotonic() >= deadline:
+                continue
+            exit_code = None
+
+        _check_output_limits(
+            output_path,
+            max_bytes=max_output_bytes,
+            max_entries=limits.max_output_entries,
+        )
+
+        if exit_code is not None:
+            return exit_code
+
+
+def _check_output_limits(
+    output_path: Path,
+    *,
+    max_bytes: int,
+    max_entries: int,
+) -> None:
+    pending_directories = [output_path]
+    entry_count = 0
+    total_bytes = 0
+
+    while pending_directories:
+        directory = pending_directories.pop()
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    try:
+                        metadata = entry.stat(follow_symlinks=False)
+                    except FileNotFoundError:
+                        continue
+
+                    entry_count += 1
+                    if entry_count > max_entries:
+                        raise RuntimeError(
+                            f"Workload output exceeded {max_entries} entries."
+                        )
+
+                    attributes = getattr(metadata, "st_file_attributes", 0)
+                    is_reparse_point = attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                    if is_reparse_point or stat.S_ISLNK(metadata.st_mode):
+                        continue
+
+                    if stat.S_ISDIR(metadata.st_mode):
+                        pending_directories.append(Path(entry.path))
+                    elif stat.S_ISREG(metadata.st_mode):
+                        total_bytes += metadata.st_size
+                        if total_bytes > max_bytes:
+                            raise RuntimeError(
+                                f"Workload output exceeded {max_bytes:,} bytes "
+                                f"({total_bytes:,} bytes observed)."
+                            )
+
+        except (FileNotFoundError, NotADirectoryError):
+            if directory == output_path:
+                raise
 
 
 def _create_workload_tokens(

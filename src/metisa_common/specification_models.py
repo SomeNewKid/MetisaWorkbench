@@ -5,6 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum, unique
 
+DEFAULT_TIMEOUT_MINUTES = 20
+MAXIMUM_TIMEOUT_MINUTES = 120
+DEFAULT_MAX_OUTPUT_MIB = 10
+MAXIMUM_MAX_OUTPUT_MIB = 100
+DEFAULT_MAX_OUTPUT_ENTRIES = 100
+MAXIMUM_MAX_OUTPUT_ENTRIES = 1_000
+DEFAULT_MAX_TURNS = 10
+MAXIMUM_MAX_TURNS = 200
+
 
 @unique
 class Capability(StrEnum):
@@ -63,6 +72,7 @@ class MetisaSpecification:
     agent_memory: AgentMemorySpecification | None
     playwright_chromium: PlaywrightChromiumSpecification | None
     http_server: HttpServerSpecification | None
+    limits: LimitsSpecification | None
 
 
 @dataclass(frozen=True)
@@ -206,3 +216,13 @@ class HttpServerSpecification:
     """Represents the HTTP Server section of the Metisa specification."""
 
     environs: frozenset[str]
+
+
+@dataclass(frozen=True)
+class LimitsSpecification:
+    """Represents the Limits section of the Metisa specification."""
+
+    timeout_minutes: int
+    max_output_mib: int
+    max_output_entries: int
+    max_turns: int

@@ -14,6 +14,14 @@ from ._specification_validator import (
     validate_specification,
 )
 from .specification_models import (
+    DEFAULT_MAX_OUTPUT_ENTRIES,
+    DEFAULT_MAX_OUTPUT_MIB,
+    DEFAULT_MAX_TURNS,
+    DEFAULT_TIMEOUT_MINUTES,
+    MAXIMUM_MAX_OUTPUT_ENTRIES,
+    MAXIMUM_MAX_OUTPUT_MIB,
+    MAXIMUM_MAX_TURNS,
+    MAXIMUM_TIMEOUT_MINUTES,
     AgentMemorySpecification,
     Capability,
     CodeExecutionSpecification,
@@ -24,6 +32,7 @@ from .specification_models import (
     HaproxySpecification,
     HttpServerSpecification,
     JinaReaderSpecification,
+    LimitsSpecification,
     LlmBrokerSpecification,
     LlmModel,
     LlmServerSpecification,
@@ -368,6 +377,7 @@ def _create_metisa_specification(
             "environs",
             "secrets",
             "settings",
+            "limits",
         }
     )
 
@@ -401,6 +411,7 @@ def _create_metisa_specification(
     environs = _get_environs(toml, "TOML specification environs")
     secrets = _get_secrets(toml, "TOML specification secrets")
     settings = _get_settings(toml)
+    limits = _get_limits_specification(toml)
     haproxy = _get_haproxy_specfication(toml)
     squid_proxy = _get_squid_proxy_specification(toml)
     llm_server = _get_llm_server_specification(toml)
@@ -441,6 +452,7 @@ def _create_metisa_specification(
         agent_memory=agent_memory,
         playwright_chromium=playwright_chromium,
         http_server=http_server,
+        limits=limits,
     )
 
     validate_specification(specification)
@@ -605,6 +617,100 @@ def _get_secrets(
         existing_names.append(name)
 
     return frozenset(secrets)
+
+
+def _get_limits_specification(
+    toml: dict[str, object],
+) -> LimitsSpecification:
+    timeout_minutes = DEFAULT_TIMEOUT_MINUTES
+    max_output_mib = DEFAULT_MAX_OUTPUT_MIB
+    max_output_entries = DEFAULT_MAX_OUTPUT_ENTRIES
+    max_turns = DEFAULT_MAX_TURNS
+
+    raw_limits = toml.get("limits", None)
+    if raw_limits is not None:
+        if not isinstance(raw_limits, dict):
+            raise SpecificationValidationError("Invalid TOML specification limits.")
+
+        VALID_KEYS = (
+            "timeout_minutes",
+            "max_output_mib",
+            "max_output_entries",
+            "max_turns",
+        )
+
+        invalid_keys = raw_limits.keys() - VALID_KEYS
+        if invalid_keys:
+            csv = ", ".join(invalid_keys)
+            raise SpecificationValidationError(
+                f"Invalid TOML specification limit keys: {csv}."
+            )
+
+        raw_timeout_minutes = _get_int_limit(raw_limits, "timeout_minutes")
+        if raw_timeout_minutes is not None:
+            if 0 < raw_timeout_minutes <= MAXIMUM_TIMEOUT_MINUTES:
+                timeout_minutes = raw_timeout_minutes
+            else:
+                raise SpecificationValidationError(
+                    "Invalid TOML specification timeout_minutes limit."
+                )
+
+        raw_max_output_mib = _get_int_limit(raw_limits, "max_output_mib")
+        if raw_max_output_mib is not None:
+            if 0 < raw_max_output_mib <= MAXIMUM_MAX_OUTPUT_MIB:
+                max_output_mib = raw_max_output_mib
+            else:
+                raise SpecificationValidationError(
+                    "Invalid TOML specification max_output_mib limit."
+                )
+
+        raw_max_output_entries = _get_int_limit(raw_limits, "max_output_entries")
+        if raw_max_output_entries is not None:
+            if 0 < raw_max_output_entries <= MAXIMUM_MAX_OUTPUT_ENTRIES:
+                max_output_entries = raw_max_output_entries
+            else:
+                raise SpecificationValidationError(
+                    "Invalid TOML specification max_output_entries limit."
+                )
+
+        raw_max_turns = _get_int_limit(raw_limits, "max_turns")
+        if raw_max_turns is not None:
+            if 0 < raw_max_turns <= MAXIMUM_MAX_TURNS:
+                max_turns = raw_max_turns
+            else:
+                raise SpecificationValidationError(
+                    "Invalid TOML specification max_turns limit."
+                )
+
+    return LimitsSpecification(
+        timeout_minutes=timeout_minutes,
+        max_output_mib=max_output_mib,
+        max_output_entries=max_output_entries,
+        max_turns=max_turns,
+    )
+
+
+def _get_int_limit(
+    source: object | None,
+    name: str,
+) -> int | None:
+    if source is None:
+        return None
+
+    if not isinstance(source, dict):
+        raise SpecificationValidationError("Invalid TOML specification limits.")
+
+    maybe = source.get(name, None)
+    if maybe is None:
+        return None
+
+    if isinstance(maybe, bool):
+        raise SpecificationValidationError(f"Invalid TOML specification {name} limit.")
+
+    if not isinstance(maybe, int):
+        raise SpecificationValidationError(f"Invalid TOML specification {name} limit.")
+
+    return maybe
 
 
 def _get_haproxy_specfication(

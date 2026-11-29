@@ -44,6 +44,7 @@ secrets = [
 settings = [
     "local_models_directory=C:/Git/__Models",
 ]
+limits = { timeout_minutes = 10, max_output_mib = 5, max_output_entries = 20, max_turns = 10 }
 
 [squid_proxy]
 environs = []

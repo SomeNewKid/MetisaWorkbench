@@ -94,7 +94,11 @@ def stop_docker_container(
         container_name,
     ]
 
-    _run_command(command, f"Could not stop Docker container '{container_name}'")
+    _run_command(
+        command,
+        f"Could not stop Docker container '{container_name}'",
+        timeout_seconds=timeout_seconds + 5,
+    )
 
 
 def remove_docker_container(container_name: str, force: bool = False) -> None:
@@ -206,7 +210,7 @@ def wait_until_container_running(
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=timeout_seconds,
+                timeout=remaining_seconds,
                 check=False,
             )
         except subprocess.TimeoutExpired as error:
@@ -410,6 +414,8 @@ def copy_container_files_to_host_folder(
 def _run_command(
     command: list[str],
     error_message_prefix: str = "An error occurred",
+    *,
+    timeout_seconds: float | None = None,
 ) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         args=command,
@@ -417,6 +423,7 @@ def _run_command(
         text=True,
         encoding="utf-8",
         errors="replace",
+        timeout=timeout_seconds,
         check=False,
     )
 

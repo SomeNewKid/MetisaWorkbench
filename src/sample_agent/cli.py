@@ -22,6 +22,7 @@ from metisa_common.specification_helper import (
     load_specification,
 )
 from metisa_common.specification_models import (
+    DEFAULT_MAX_TURNS,
     Capability,
     MetisaSpecification,
 )
@@ -126,6 +127,11 @@ def main(
             )
 
         return 0
+
+    except Exception as error:
+        for message in _failure_messages(error):
+            print_failure(message)
+        return 1
 
     finally:
         if provider is not None:
@@ -326,53 +332,53 @@ async def _run_agent_model(
         print(model_name)
         print(prompt, flush=True)
         with print_elapsed_time():
-            try:
-                result = await AgentHarness.run(
-                    main_agent,
-                    run_identifier=run_identifier,
-                    prompt=prompt,
-                    event_handler=partial(
-                        _write_lifecycle_event, model_name=model_name
-                    ),
-                )
+            max_turns = DEFAULT_MAX_TURNS
+            if specification.limits:
+                max_turns = specification.limits.max_turns
 
-                if result.final_output:
-                    if main_agent.output_type is ProductDetails:
-                        if isinstance(result.final_output, ProductDetails):
-                            product_code = result.final_output.product_code
-                            product_name = result.final_output.product_name
-                            print_success(
-                                f"ProductDetails '{product_code}', '{product_name}'"
-                            )
-                        else:
-                            print_failure("Final output of wrong type.")
+            result = await AgentHarness.run(
+                main_agent,
+                run_identifier=run_identifier,
+                prompt=prompt,
+                max_turns=max_turns,
+                event_handler=partial(_write_lifecycle_event, model_name=model_name),
+            )
+
+            if result.final_output:
+                if main_agent.output_type is ProductDetails:
+                    if isinstance(result.final_output, ProductDetails):
+                        product_code = result.final_output.product_code
+                        product_name = result.final_output.product_name
+                        print_success(
+                            f"ProductDetails '{product_code}', '{product_name}'"
+                        )
                     else:
-                        print_success(result.final_output)
+                        print_failure("Final output of wrong type.")
                 else:
-                    raise RuntimeError("No final text returned.")
+                    print_success(result.final_output)
+            else:
+                raise RuntimeError("No final text returned.")
 
-                if use_memory:
-                    await _record_snapshot("snapshot-before-episodes.md")
+            if use_memory:
+                await _record_snapshot("snapshot-before-episodes.md")
 
-                    episode_id = await _save_episode(
-                        main_agent.name,
-                        run_identifier,
-                        result,
-                    )
-                    if _USE_REFLECTION_MEMORIES:
-                        if isinstance(episode_id, str):
-                            episode = await asyncio.to_thread(get_episode, episode_id)
-                            if not isinstance(episode, dict):
-                                raise RuntimeError("Invalid episode format.")
-                            await _create_memories_from_episode(
-                                run_identifier,
-                                episode,
-                            )
-                            await _record_snapshot("snapshow-after-reflection.md")
-                    else:
-                        await _record_snapshot("snapshot-without-reflection.md")
-            except Exception as error:
-                print_failure(str(error))
+                episode_id = await _save_episode(
+                    main_agent.name,
+                    run_identifier,
+                    result,
+                )
+                if _USE_REFLECTION_MEMORIES:
+                    if isinstance(episode_id, str):
+                        episode = await asyncio.to_thread(get_episode, episode_id)
+                        if not isinstance(episode, dict):
+                            raise RuntimeError("Invalid episode format.")
+                        await _create_memories_from_episode(
+                            run_identifier,
+                            episode,
+                        )
+                        await _record_snapshot("snapshow-after-reflection.md")
+                else:
+                    await _record_snapshot("snapshot-without-reflection.md")
 
 
 async def _write_lifecycle_event(
@@ -542,3 +548,15 @@ async def _record_snapshot(
     snapshot = get_snapshot()
 
     snapshot_file.write_text(snapshot, encoding="utf-8")
+
+
+def _failure_messages(
+    error: Exception,
+) -> list[str]:
+    if isinstance(error, ExceptionGroup):
+        messages: list[str] = []
+        for child in error.exceptions:
+            messages.extend(_failure_messages(child))
+        return messages
+
+    return [str(error) or type(error).__name__]

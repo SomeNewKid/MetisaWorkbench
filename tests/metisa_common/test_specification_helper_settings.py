@@ -1,4 +1,4 @@
-"""Tests parsing and validation of workload environment declarations."""
+"""Tests parsing of workload settings declarations."""
 
 from __future__ import annotations
 

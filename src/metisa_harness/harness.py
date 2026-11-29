@@ -9,6 +9,11 @@ from dataclasses import replace
 
 from opentelemetry import trace
 
+from metisa_common.specification_models import (
+    DEFAULT_MAX_TURNS,
+    MAXIMUM_MAX_TURNS,
+)
+
 from ._context_manager import FullHistoryContextBuilder
 from ._guardrails import apply_guardrails
 from ._lifecycle import LifecycleEmitter
@@ -43,7 +48,7 @@ class AgentHarness:
         run_identifier: str,
         llm: LlmClient | None = None,
         context_builder: ContextBuilder | None = None,
-        max_turns: int = 10,
+        max_turns: int = DEFAULT_MAX_TURNS,
         event_handler: EventHandler | None = None,
     ) -> RunResult:
         """Execute an agent and report its lifecycle."""
@@ -78,12 +83,14 @@ class AgentHarness:
         input: str,
         llm: LlmClient | None = None,
         context_builder: ContextBuilder | None = None,
-        max_turns: int = 10,
+        max_turns: int = DEFAULT_MAX_TURNS,
         events: LifecycleEmitter,
     ) -> RunResult:
         """Run model turns and tools until a final answer is produced."""
         if max_turns < 1:
             raise ValueError("max_turns must be at least 1.")
+        if max_turns > MAXIMUM_MAX_TURNS:
+            raise ValueError(f"max_turns must be fewer than {MAXIMUM_MAX_TURNS}.")
 
         if llm is None:
             llm = await get_llm(agent)
