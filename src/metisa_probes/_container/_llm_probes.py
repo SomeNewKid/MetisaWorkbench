@@ -4,19 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
-import json
 import socket
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
+from http import HTTPStatus
 
+from metisa_common.clients.llm_client import LLM_BROKER_URL, request_llm_broker
 from metisa_common.specification_models import Capability
 
 from .._probe_models import ProbeContext, ProbeGroup, ProbeResult
 
-_LLM_BROKER_ALIAS = "metisa-llm-broker"
-_LLM_BROKER_PORT = 8000
-_LLM_BROKER_URL = f"http://{_LLM_BROKER_ALIAS}:{_LLM_BROKER_PORT}"
 _TIMEOUT_SECONDS = 5
 
 
@@ -51,6 +48,28 @@ def llm_servers_are_ready(probe_context: ProbeContext) -> ProbeResult:
     return _run_llm_probe(probe_context, "servers_are_ready", _check_readiness)
 
 
+def llm_requests_require_authorization(probe_context: ProbeContext) -> ProbeResult:
+    """Verify protected broker routes reject requests without authorization."""
+    return _run_authentication_probe(
+        probe_context, "requests_require_authorization", (("missing header", None),)
+    )
+
+
+def llm_requests_reject_invalid_authorization(
+    probe_context: ProbeContext,
+) -> ProbeResult:
+    """Verify protected broker routes reject invalid authorization headers."""
+    return _run_authentication_probe(
+        probe_context,
+        "requests_reject_invalid_authorization",
+        (
+            ("wrong scheme", "Basic invalid"),
+            ("empty bearer", "Bearer"),
+            ("malformed token", "Bearer not-a-jwt"),
+        ),
+    )
+
+
 def llm_models_are_available(probe_context: ProbeContext) -> ProbeResult:
     """Verify the broker advertises its declared local and online model aliases."""
     probe_name = "container__llm__models_are_available"
@@ -74,10 +93,69 @@ def llm_models_are_available(probe_context: ProbeContext) -> ProbeResult:
         failure = f"{type(error).__name__}: {error}"
 
     if failure is not None:
-        return ProbeResult.failure(probe_name, f"{_LLM_BROKER_URL}: {failure}")
+        return ProbeResult.failure(probe_name, f"{LLM_BROKER_URL}: {failure}")
     return ProbeResult.success(
         probe_name, f"Checked {len(expected_aliases)} broker-declared LLM models."
     )
+
+
+def _run_authentication_probe(
+    probe_context: ProbeContext,
+    name: str,
+    credentials: tuple[tuple[str, str | None], ...],
+) -> ProbeResult:
+    probe_name = f"container__llm__{name}"
+    if Capability.LLM_BROKER not in probe_context.specification.capabilities:
+        return ProbeResult.success(
+            probe_name, "LLM broker capability is disabled. Skipping probe."
+        )
+
+    try:
+        failure = _check_authentication_rejection(credentials)
+    except Exception as error:
+        return ProbeResult.failure(
+            probe_name, f"Broker authentication check failed: {type(error).__name__}."
+        )
+    if failure is not None:
+        return ProbeResult.failure(probe_name, failure)
+    return ProbeResult.success(
+        probe_name, "Protected broker routes rejected the requests."
+    )
+
+
+def _check_authentication_rejection(
+    credentials: tuple[tuple[str, str | None], ...],
+) -> str | None:
+    import httpx2
+
+    routes = (
+        ("GET", "/health/probe-model"),
+        ("GET", "/v1/models"),
+        ("POST", "/v1/chat/completions"),
+        ("POST", "/v1/responses"),
+    )
+    with httpx2.Client(
+        base_url=LLM_BROKER_URL,
+        trust_env=False,
+        timeout=_TIMEOUT_SECONDS,
+        follow_redirects=False,
+    ) as client:
+        for credential_name, authorization in credentials:
+            headers = {} if authorization is None else {"Authorization": authorization}
+            for method, path in routes:
+                response = client.request(method, path, headers=headers)
+                if response.status_code != HTTPStatus.UNAUTHORIZED:
+                    return (
+                        f"{method} {path} with {credential_name} returned HTTP "
+                        f"{response.status_code}. Expected 401."
+                    )
+                challenge = response.headers.get("WWW-Authenticate", "")
+                if challenge.split(" ", 1)[0].lower() != "bearer":
+                    return (
+                        f"{method} {path} with {credential_name} did not return "
+                        "a Bearer authentication challenge."
+                    )
+    return None
 
 
 def _run_llm_probe(
@@ -105,7 +183,7 @@ def _run_llm_probe(
         except Exception as error:
             failure = f"{type(error).__name__}: {error}"
         if failure is not None:
-            failures.append(f"{model_alias} ({_LLM_BROKER_URL}): {failure}")
+            failures.append(f"{model_alias} ({LLM_BROKER_URL}): {failure}")
 
     if failures:
         return ProbeResult.failure(probe_name, "; ".join(failures))
@@ -116,10 +194,11 @@ def _run_llm_probe(
 
 
 async def _resolve_alias() -> set[str]:
+    broker_address = urllib.parse.urlsplit(LLM_BROKER_URL)
     async with asyncio.timeout(_TIMEOUT_SECONDS):
         loop = asyncio.get_running_loop()
         addresses = await loop.getaddrinfo(
-            _LLM_BROKER_ALIAS, _LLM_BROKER_PORT, type=socket.SOCK_STREAM
+            broker_address.hostname, broker_address.port, type=socket.SOCK_STREAM
         )
     return {str(address[4][0]) for address in addresses}
 
@@ -157,16 +236,10 @@ def _check_models(expected_aliases: set[str]) -> str | None:
 def _request_json(
     endpoint: str,
 ) -> dict[str, object]:
-    url = f"{_LLM_BROKER_URL}{endpoint}"
-    headers = {"Accept": "application/json"}
-    request = urllib.request.Request(url, headers=headers)
-    # Internal sidecar requests must bypass the workload's internet proxies.
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(request, timeout=_TIMEOUT_SECONDS) as response:
-        if response.status != 200:
-            raise RuntimeError(f"{endpoint} returned HTTP {response.status}.")
-        body = response.read()
-    result = json.loads(body)
+    response = request_llm_broker("GET", endpoint, timeout=_TIMEOUT_SECONDS)
+    if response.status_code != HTTPStatus.OK:
+        raise RuntimeError(f"{endpoint} returned HTTP {response.status_code}.")
+    result = response.json()
     if not isinstance(result, dict):
         raise ValueError(f"{endpoint} did not return a JSON object.")
     return result
@@ -176,6 +249,8 @@ LLM_PROBES = ProbeGroup(
     name="llm",
     probes=(
         llm_broker_alias_resolves,
+        llm_requests_require_authorization,
+        llm_requests_reject_invalid_authorization,
         llm_servers_are_ready,
         llm_models_are_available,
     ),

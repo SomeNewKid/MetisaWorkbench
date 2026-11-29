@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from copy import deepcopy
 from dataclasses import replace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 
@@ -236,10 +236,7 @@ def test_run_keeps_broker_alias_through_tool_round_trip(
     first, second = client.chat.completions.create.await_args_list
     assert first.kwargs["model"] == second.kwargs["model"] == "granite-4-1b"
     assert first.kwargs["tool_choice"] == second.kwargs["tool_choice"] == "auto"
-    assert [invocation.kwargs["base_url"] for invocation in factory.call_args_list] == [
-        "http://metisa-llm-broker:8000/v1",
-        "http://metisa-llm-broker:8000/v1",
-    ]
+    assert factory.call_args_list == [call(), call()]
     assert second.kwargs["messages"][-1] == {
         "role": "tool",
         "tool_call_id": "local-call",

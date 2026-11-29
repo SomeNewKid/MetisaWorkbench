@@ -36,10 +36,19 @@ def http_client_factory() -> Iterator[MagicMock]:
 
 @pytest.fixture
 def broker_endpoint() -> Iterator[tuple[MagicMock, AsyncMock]]:
-    """Provide a mocked SDK client for broker completions."""
+    """Mock the broker factory where the model resolver looks it up."""
     client = AsyncMock()
     client.chat.completions.create.return_value = _completion("Broker answer.")
+    with patch("metisa_harness._model_resolver.open_llm_broker") as factory:
+        factory.return_value.__aenter__.return_value = client
+        yield factory, client
 
+
+@pytest.fixture
+def custom_openai_endpoint() -> Iterator[tuple[MagicMock, AsyncMock]]:
+    """Mock SDK construction for a directly configured endpoint."""
+    client = AsyncMock()
+    client.chat.completions.create.return_value = _completion("Custom endpoint answer.")
     with patch("metisa_harness._chat_completions.AsyncOpenAI") as factory:
         factory.return_value.__aenter__.return_value = client
         yield factory, client

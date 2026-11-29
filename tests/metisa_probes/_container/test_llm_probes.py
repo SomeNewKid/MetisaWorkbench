@@ -1,9 +1,11 @@
 import json
 from dataclasses import replace
-from unittest.mock import AsyncMock, MagicMock, Mock
+from unittest.mock import AsyncMock, MagicMock, Mock, call
 
+import httpx2
 import pytest
 
+from metisa_common.clients import llm_client
 from metisa_common.specification_models import Capability, LlmBrokerSpecification
 from metisa_probes._container import _llm_probes as probes
 from metisa_probes._probe_models import ProbeContext, ProbeFunction
@@ -31,6 +33,7 @@ def test_disabled_broker_skips(
     request = Mock(side_effect=AssertionError("unexpected request"))
     monkeypatch.setattr(probes, "_request_json", request)
     monkeypatch.setattr(probes, "_resolve_alias", request)
+    monkeypatch.setattr(probes, "_check_authentication_rejection", request)
     result = probe(probe_context)
     assert result.passed
     assert "Skipping" in result.message
@@ -83,22 +86,25 @@ def test_missing_broker_configuration(
 def test_local_model_health(
     monkeypatch: pytest.MonkeyPatch, broker_context: ProbeContext, mode: str
 ) -> None:
-    def response(endpoint: str) -> dict[str, str]:
+    def response(method: str, endpoint: str, *, timeout: float) -> httpx2.Response:
         if mode == "request_error":
-            raise OSError("offline")
+            raise httpx2.ConnectError("offline")
         alias = "local/model" if endpoint.endswith("local%2Fmodel") else "second"
-        return {
-            "status": "ok" if mode != "not_ready" else "loading",
-            "model": "wrong" if mode == "wrong_alias" else alias,
-        }
+        return httpx2.Response(
+            200,
+            json={
+                "status": "ok" if mode != "not_ready" else "loading",
+                "model": "wrong" if mode == "wrong_alias" else alias,
+            },
+        )
 
     request = Mock(side_effect=response)
-    monkeypatch.setattr(probes, "_request_json", request)
+    monkeypatch.setattr(probes, "request_llm_broker", request)
     result = probes.llm_servers_are_ready(broker_context)
     assert result.passed is (mode == "ready"), result.message
-    assert [call.args[0] for call in request.call_args_list] == [
-        "/health/local%2Fmodel",
-        "/health/second",
+    assert request.call_args_list == [
+        call("GET", "/health/local%2Fmodel", timeout=5),
+        call("GET", "/health/second", timeout=5),
     ]
 
 
@@ -119,8 +125,93 @@ def test_advertised_models(
     data: object,
     passed: bool,
 ) -> None:
-    monkeypatch.setattr(probes, "_request_json", lambda endpoint: {"data": data})
+    request = Mock(return_value=httpx2.Response(200, json={"data": data}))
+    monkeypatch.setattr(probes, "request_llm_broker", request)
     assert probes.llm_models_are_available(broker_context).passed is passed
+    request.assert_called_once_with("GET", "/v1/models", timeout=5)
+
+
+@pytest.mark.parametrize(
+    "probe,authorizations",
+    [
+        (probes.llm_requests_require_authorization, (None,)),
+        (
+            probes.llm_requests_reject_invalid_authorization,
+            ("Basic invalid", "Bearer", "Bearer not-a-jwt"),
+        ),
+    ],
+)
+def test_broker_rejects_unauthorized_requests(
+    monkeypatch: pytest.MonkeyPatch,
+    broker_context: ProbeContext,
+    probe: ProbeFunction,
+    authorizations: tuple[str | None, ...],
+) -> None:
+    client_factory = MagicMock()
+    client = client_factory.return_value.__enter__.return_value
+    client.request.return_value = httpx2.Response(
+        401, headers={"WWW-Authenticate": 'Bearer realm="metisa-llm-broker"'}
+    )
+    monkeypatch.setattr(httpx2, "Client", client_factory)
+
+    result = probe(broker_context)
+
+    assert result.passed, result.message
+    assert client_factory.call_args.kwargs["base_url"] == llm_client.LLM_BROKER_URL
+    assert client_factory.call_args.kwargs["trust_env"] is False
+    assert client_factory.call_args.kwargs["follow_redirects"] is False
+    routes = [
+        ("GET", "/health/probe-model"),
+        ("GET", "/v1/models"),
+        ("POST", "/v1/chat/completions"),
+        ("POST", "/v1/responses"),
+    ]
+    assert [
+        (call.args, call.kwargs["headers"].get("Authorization"))
+        for call in client.request.call_args_list
+    ] == [
+        (route, authorization) for authorization in authorizations for route in routes
+    ]
+
+
+@pytest.mark.parametrize(
+    "status,challenge,expected_message",
+    [
+        (200, "Bearer", "Expected 401"),
+        (401, "Basic", "Bearer authentication challenge"),
+    ],
+)
+def test_broker_authentication_probe_reports_unexpected_response(
+    monkeypatch: pytest.MonkeyPatch,
+    broker_context: ProbeContext,
+    status: int,
+    challenge: str,
+    expected_message: str,
+) -> None:
+    client_factory = MagicMock()
+    client = client_factory.return_value.__enter__.return_value
+    client.request.return_value = httpx2.Response(
+        status, headers={"WWW-Authenticate": challenge}
+    )
+    monkeypatch.setattr(httpx2, "Client", client_factory)
+
+    result = probes.llm_requests_require_authorization(broker_context)
+
+    assert not result.passed
+    assert expected_message in result.message
+
+
+def test_missing_broker_token_fails_before_network_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(llm_client, "load_secrets", dict)
+    client_factory = Mock()
+    monkeypatch.setattr(httpx2, "Client", client_factory)
+
+    with pytest.raises(RuntimeError, match="METISA_LLM_BROKER_TOKEN secret is not set"):
+        probes._request_json("/v1/models")
+
+    client_factory.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -132,23 +223,27 @@ def test_advertised_models(
         (b"{}", 503, False),
     ],
 )
-def test_http_response_validation_and_proxy_bypass(
+def test_authenticated_http_response_validation(
     monkeypatch: pytest.MonkeyPatch, body: bytes, status: int, passed: bool
 ) -> None:
-    response = MagicMock(status=status)
-    response.__enter__.return_value = response
-    response.read.return_value = body
-    opener = Mock()
-    opener.open.return_value = response
-    build = Mock(return_value=opener)
-    monkeypatch.setattr(probes.urllib.request, "build_opener", build)
+    monkeypatch.setattr(
+        llm_client, "load_secrets", lambda: {"METISA_LLM_BROKER_TOKEN": "jwt"}
+    )
+    client_factory = MagicMock()
+    client = client_factory.return_value.__enter__.return_value
+    client.request.return_value = httpx2.Response(status, content=body)
+    monkeypatch.setattr(httpx2, "Client", client_factory)
     if passed:
         assert probes._request_json("/v1/models") == json.loads(body)
     else:
         with pytest.raises((ValueError, RuntimeError)):
             probes._request_json("/v1/models")
-    assert build.call_args.args[0].proxies == {}
-    assert (
-        opener.open.call_args.args[0].full_url
-        == "http://metisa-llm-broker:8000/v1/models"
+    client_factory.assert_called_once_with(
+        trust_env=False, follow_redirects=False, timeout=5
+    )
+    client.request.assert_called_once_with(
+        "GET",
+        "http://metisa-llm-broker:8000/v1/models",
+        headers={"Accept": "application/json", "Authorization": "Bearer jwt"},
+        json=None,
     )

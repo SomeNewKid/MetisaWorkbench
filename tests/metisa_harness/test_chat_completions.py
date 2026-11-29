@@ -211,18 +211,37 @@ def test_run_rejects_invalid_openai_responses(
 def test_run_omits_tool_choice_when_adapter_disables_it(
     agent: AgentDefinition,
     broker_endpoint: tuple[MagicMock, AsyncMock],
+    custom_openai_endpoint: tuple[MagicMock, AsyncMock],
+    http_client_factory: MagicMock,
 ) -> None:
-    """The adapter can still advertise tools with tool choice disabled."""
-    _, client = broker_endpoint
+    """A custom endpoint can advertise tools with tool choice disabled."""
+    broker_factory, _ = broker_endpoint
+    sdk_factory, client = custom_openai_endpoint
     definition = replace(agent, tools=[_get_current_date_and_time])
-    llm = OpenAiLlmClient(model=definition.model, supports_tool_choice=False)
+    base_url = "https://models.example.test/v1"
+    api_key = "custom-endpoint-test-key"
+    llm = OpenAiLlmClient(
+        model=definition.model,
+        base_url=base_url,
+        api_key=api_key,
+        trust_env=False,
+        supports_tool_choice=False,
+    )
 
-    asyncio.run(
+    result = asyncio.run(
         AgentHarness.run(
             definition, run_identifier="run-test", prompt="Hello.", llm=llm
         )
     )
 
+    assert result.final_output == "Custom endpoint answer."
+    broker_factory.assert_not_called()
+    sdk_factory.assert_called_once_with(
+        base_url=base_url,
+        api_key=api_key,
+        http_client=http_client_factory.return_value,
+    )
+    http_client_factory.assert_called_once_with(trust_env=False)
     client.chat.completions.create.assert_awaited_once()
     request = client.chat.completions.create.await_args.kwargs
     assert request["tool_choice"] is omit

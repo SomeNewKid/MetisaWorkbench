@@ -14,7 +14,10 @@ from ._guardrails import apply_guardrails
 from ._lifecycle import LifecycleEmitter
 from ._model_resolver import get_llm
 from ._skills import get_skill_catalog
-from ._tools import get_tool_registry, invoke_tool_call
+from ._tools import (
+    get_tool_registry,
+    invoke_tool_call,
+)
 from .guardrails import GuardrailMetadata
 from .lifecycle import EventHandler
 from .models import (
@@ -155,6 +158,8 @@ class AgentHarness:
             if not isinstance(model_context, ModelContext):
                 raise RuntimeError("Invalid type for model context.")
 
+            permitted_tool_names = {tool.name for tool in model_context.tools}
+
             await events.emit("model_started", turn=turn)
 
             with _TRACER.start_as_current_span(
@@ -253,11 +258,27 @@ class AgentHarness:
                     set_status_on_exception=False,
                 ) as tool_span:
                     try:
-                        output = await invoke_tool_call(
-                            agent,
-                            tool_registry,
-                            tool_call,
-                        )
+                        if (
+                            tool_call.name in tool_registry
+                            and tool_call.name not in permitted_tool_names
+                        ):
+                            output = json.dumps(
+                                {
+                                    "error": {
+                                        "code": "tool_not_permitted",
+                                        "message": (
+                                            f"{tool_call.name} is "
+                                            "unavailable on this turn."
+                                        ),
+                                    },
+                                }
+                            )
+                        else:
+                            output = await invoke_tool_call(
+                                agent,
+                                tool_registry,
+                                tool_call,
+                            )
                     except Exception as error:
                         tool_span.set_attribute("error.type", type(error).__name__)
                         tool_span.set_status(trace.StatusCode.ERROR)

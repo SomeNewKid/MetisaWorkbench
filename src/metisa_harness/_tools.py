@@ -17,6 +17,10 @@ from ._guardrails import apply_guardrails
 from .guardrails import GuardrailMetadata
 from .models import AgentDefinition, AgentSkill, RegisteredTool, ToolCall
 
+LOAD_SKILL_TOOL_NAME = "load_skill"
+GET_SKILL_DOCUMENT_TOOL_NAME = "get_skill_document"
+EXECUTE_SKILL_SCRIPT_TOOL_NAME = "execute_skill_script"
+
 
 async def invoke_tool_call(
     agent: AgentDefinition,
@@ -275,7 +279,7 @@ def _register_load_skill_tool(
     skill_catalog: list[AgentSkill],
 ) -> RegisteredTool:
     tool = Tool(
-        name="load_skill",
+        name=LOAD_SKILL_TOOL_NAME,
         description="Get the contents of the skill file.",
         input_schema={
             "type": "object",
@@ -316,7 +320,7 @@ def _register_get_skill_document_tool(
     skill_catalog: list[AgentSkill],
 ) -> RegisteredTool:
     tool = Tool(
-        name="get_skill_document",
+        name=GET_SKILL_DOCUMENT_TOOL_NAME,
         description="Get the contents of a skill document.",
         input_schema={
             "type": "object",
@@ -403,7 +407,7 @@ def _register_execute_skill_script_tool(
     skill_catalog: list[AgentSkill],
 ) -> RegisteredTool:
     tool = Tool(
-        name="execute_skill_script",
+        name=EXECUTE_SKILL_SCRIPT_TOOL_NAME,
         description="Get the result of executing a skill's Starlark script.",
         input_schema={
             "type": "object",

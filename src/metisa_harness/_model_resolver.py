@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from metisa_common.clients.llm_client import open_llm_broker
+
 from ._chat_completions import (
     OpenAiLlmClient,
 )
@@ -10,8 +12,6 @@ from .models import (
     LlmClient,
 )
 
-_BROKER_BASE_URL = "http://metisa-llm-broker:8000/v1"
-
 
 async def get_llm(
     agent: AgentDefinition,
@@ -19,7 +19,5 @@ async def get_llm(
     """Get the LLM client for the specified agent."""
     return OpenAiLlmClient(
         model=agent.model,
-        base_url=_BROKER_BASE_URL,
-        api_key="ollama",
-        trust_env=False,
+        client_factory=open_llm_broker,
     )

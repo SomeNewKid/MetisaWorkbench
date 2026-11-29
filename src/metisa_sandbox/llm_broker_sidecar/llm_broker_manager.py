@@ -69,6 +69,7 @@ def create_llm_broker_container(
     specification: MetisaSpecification,
     sandbox_context: SandboxContext,
     container_creation_context: ContainerCreationContext,
+    public_key_pem: bytes,
 ) -> ContainerCreationResult:
     """Create the LLM Broker container and connect it to the Docker network."""
     if specification.llm_broker is None:
@@ -82,6 +83,9 @@ def create_llm_broker_container(
     network_name = container_creation_context.network_names[0]
 
     staged_source_path = create_staged_source_directory(sandbox_context)
+
+    public_key_path = staged_source_path / "metisa-public-key.pem"
+    public_key_path.write_bytes(public_key_pem)
 
     metisa_json_file = staged_source_path / "metisa.json"
     metisa_json = _create_metisa_json(specification.llm_broker)
@@ -145,6 +149,8 @@ def create_llm_broker_container(
     if specification.llm_broker is not None:
         resolved_environs = resolve_environs(specification.llm_broker.environs)
         environs.extend(resolved_environs)
+
+    environs.append(f"METISA_RUN_ID={sandbox_context.run_identifier}")
 
     # Harden the container
     harden_docker_container(

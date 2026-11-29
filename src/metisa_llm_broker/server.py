@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 from collections.abc import Mapping, Set
 from pathlib import Path
 
@@ -19,6 +20,10 @@ from metisa_common.utilities.type_models import (
     sanitize_content,
     sanitize_json_object,
     validate_json_object,
+)
+
+from ._authentication import (
+    RunTokenMiddleware,
 )
 
 root_directory = Path(__file__).parent
@@ -952,7 +957,7 @@ def _get_secret_value(
     return secrets[secret_name]
 
 
-app = Starlette(
+_llm_broker_app = Starlette(
     routes=[
         Route(
             "/health",
@@ -980,4 +985,10 @@ app = Starlette(
             methods=["POST"],
         ),
     ]
+)
+
+app = RunTokenMiddleware(
+    _llm_broker_app,
+    public_key_path=Path("/sandbox-source/metisa-public-key.pem"),
+    run_identifier=os.environ["METISA_RUN_ID"],
 )

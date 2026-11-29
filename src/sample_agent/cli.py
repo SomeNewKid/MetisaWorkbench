@@ -250,6 +250,11 @@ async def _run_agent_model(
             follow its checklist.  If you cannot load the checklist or
             a required reference, stop and explain the failure.
 
+            When a skill matches the request, call load_skill first. 
+            Read the returned procedure before calling get_skill_document 
+            or execute_skill_script. 
+            Use the script paths specified by the procedure and its references.
+
             Do not guess the answer if it is not available in the documents 
             or through the tools.
 
@@ -524,7 +529,7 @@ async def _record_snapshot(
 ) -> None:
     if not _RECORD_MEMORY_SNAPSHOTS:
         return
-    
+
     output_dir = os.environ.get("SANDBOX_OUTPUT_DIR", "")
     if not output_dir:
         return

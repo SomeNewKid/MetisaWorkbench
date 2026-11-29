@@ -701,25 +701,21 @@ def _test_list_episodes() -> None:
 
 
 def _test_list_memories() -> None:
-    memory_ids: list[str] = []
-    subject = f"listing-smoke-{uuid4().hex}"
+    colors_by_id: dict[str, str] = {}
+    subject_prefix = f"listing-smoke-{uuid4().hex}"
     endpoint = "http://metisa-agent-memory:8000/memories"
 
     try:
         token = load_secrets()["METISA_AGENT_MEMORY_TOKEN"]
         headers = {"Authorization": f"Bearer {token}"}
-        params = {"subject": subject, "limit": "1"}
+        params = {"limit": "1"}
 
         with requests.Session() as session:
             session.trust_env = False
 
-            for record_subject, color in (
-                (subject, "blue"),
-                (f"{subject}-other", "green"),
-                (subject, "red"),
-            ):
+            for color in ("blue", "red"):
                 payload = {
-                    "subject": record_subject,
+                    "subject": f"{subject_prefix}-{color}",
                     "content": {"fact": "favorite_color", "value": color},
                     "text": f"The user's favorite color is {color}.",
                     "embedding": [0.25, -0.5, 0.75],
@@ -728,12 +724,14 @@ def _test_list_memories() -> None:
                     endpoint, headers=headers, json=payload, timeout=(5, 240)
                 )
                 response.raise_for_status()
-                memory_ids.append(response.json()["id"])
+                colors_by_id[response.json()["id"]] = color
 
-            first_id, _, second_id = memory_ids
-            expected_pages = [(first_id, "blue"), (second_id, "red")]
+            if len(colors_by_id) != 2:
+                raise RuntimeError("Expected two distinct memory IDs.")
 
-            for page_number, (expected_id, color) in enumerate(expected_pages, start=1):
+            found_ids: list[str] = []
+            seen_cursors: set[str] = set()
+            while len(found_ids) < len(colors_by_id):
                 response = session.get(
                     endpoint, headers=headers, params=params, timeout=(5, 240)
                 )
@@ -741,28 +739,39 @@ def _test_list_memories() -> None:
                 page = response.json()
                 items = page["items"]
 
-                if len(items) != 1 or items[0]["id"] != expected_id:
-                    raise RuntimeError(f"Page {page_number} returned the wrong memory.")
+                if len(items) > 1:
+                    raise RuntimeError("A memory page exceeded the requested limit.")
 
-                expected_content = {"fact": "favorite_color", "value": color}
-                if items[0]["content"] != expected_content:
-                    raise RuntimeError(
-                        f"Page {page_number} returned the wrong content."
-                    )
+                for item in items:
+                    memory_id = item["id"]
+                    if memory_id not in colors_by_id:
+                        continue
+                    color = colors_by_id[memory_id]
+                    expected_content = {"fact": "favorite_color", "value": color}
+                    if item["content"] != expected_content:
+                        raise RuntimeError(
+                            f"Memory {memory_id} has unexpected content."
+                        )
+                    found_ids.append(memory_id)
 
                 cursor = page["next_cursor"]
-                if page_number == 1:
-                    if not isinstance(cursor, str) or not cursor:
-                        raise RuntimeError("Expected a cursor after the first page.")
-                    params["after"] = cursor
-                elif cursor is not None:
-                    raise RuntimeError("Expected the second page to be the last page.")
+                if cursor is None:
+                    break
+                if not isinstance(cursor, str) or not cursor or cursor in seen_cursors:
+                    raise RuntimeError("Expected a new memory list cursor.")
+                seen_cursors.add(cursor)
+                params["after"] = cursor
 
-        print_success("Listed memories by subject across two pages.")
+            if found_ids != list(colors_by_id):
+                raise RuntimeError(
+                    f"Unexpected fixture IDs in memory list: {found_ids}."
+                )
+
+        print_success("Listed both test memories across separate pages.")
     except Exception as error:
         print_failure("Memory listing error:", error)
     finally:
-        for memory_id in memory_ids:
+        for memory_id in colors_by_id:
             try:
                 if not _delete_memory(memory_id):
                     print_failure("Could not clean up listing memory:", memory_id)
@@ -864,16 +873,20 @@ def _check_expired_records(
 
 def _test_memory_valid_to() -> None:
     memory_ids: list[str] = []
-    subject = f"valid-to-smoke-{uuid4().hex}"
+    subject_prefix = f"valid-to-smoke-{uuid4().hex}"
     endpoint = "http://metisa-agent-memory:8000/memories"
     timeout = (5, 240)
     record = {
-        "subject": subject,
         "content": {"fact": "favorite_color", "value": "blue"},
         "text": "The user's favorite color is blue.",
         "embedding": [0.25, -0.5, 0.75],
         "expires_at": "2099-01-01T00:00:00Z",
     }
+    cases = (
+        (f"{subject_prefix}-historical", "2000-01-01T00:00:00Z", 404),
+        (f"{subject_prefix}-future", "2098-01-01T00:00:00Z", 200),
+        (f"{subject_prefix}-open", None, 200),
+    )
 
     try:
         token = load_secrets()["METISA_AGENT_MEMORY_TOKEN"]
@@ -882,19 +895,16 @@ def _test_memory_valid_to() -> None:
         with requests.Session() as session:
             session.trust_env = False
 
-            for valid_to in ("2000-01-01T00:00:00Z", "2098-01-01T00:00:00Z", None):
-                payload = {**record, "valid_to": valid_to}
+            for subject, valid_to, _ in cases:
+                payload = {**record, "subject": subject, "valid_to": valid_to}
                 response = session.post(
                     endpoint, headers=headers, json=payload, timeout=timeout
                 )
                 response.raise_for_status()
                 memory_ids.append(response.json()["id"])
 
-            historical_id, future_id, open_ended_id = memory_ids
-            for memory_id, expected_status in (
-                (historical_id, 404),
-                (future_id, 200),
-                (open_ended_id, 200),
+            for memory_id, (subject, _, expected_status) in zip(
+                memory_ids, cases, strict=True
             ):
                 response = session.get(
                     f"{endpoint}/{memory_id}", headers=headers, timeout=timeout
@@ -907,20 +917,23 @@ def _test_memory_valid_to() -> None:
                 if expected_status == 200 and response.json()["id"] != memory_id:
                     raise RuntimeError("GET returned the wrong memory.")
 
-            response = session.get(
-                endpoint,
-                headers=headers,
-                params={"subject": subject, "limit": "3"},
-                timeout=timeout,
-            )
-            response.raise_for_status()
-            page = response.json()
-            listed_ids = [item["id"] for item in page["items"]]
-            if sorted(listed_ids) != sorted([future_id, open_ended_id]):
-                raise RuntimeError(f"Expected only current memories, got {listed_ids}.")
-            if page["next_cursor"] is not None:
-                raise RuntimeError("Expected all current memories on one page.")
+                response = session.get(
+                    endpoint,
+                    headers=headers,
+                    params={"subject": subject},
+                    timeout=timeout,
+                )
+                response.raise_for_status()
+                page = response.json()
+                listed_ids = [item["id"] for item in page["items"]]
+                expected_ids = [memory_id] if expected_status == 200 else []
+                if listed_ids != expected_ids or page["next_cursor"] is not None:
+                    raise RuntimeError(
+                        f"List for {subject} returned {listed_ids}, "
+                        f"expected {expected_ids} on one page."
+                    )
 
+        historical_id = memory_ids[0]
         if not _delete_memory(historical_id):
             raise RuntimeError("Expected DELETE to remove the historical memory.")
         memory_ids.remove(historical_id)

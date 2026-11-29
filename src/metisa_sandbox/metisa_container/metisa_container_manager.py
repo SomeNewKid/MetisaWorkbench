@@ -181,6 +181,7 @@ def create_metisa_workload_container(
 
     reserved_names = {
         "METISA_MCP_SERVER_TOKEN",
+        "METISA_LLM_BROKER_TOKEN",
         "METISA_AGENT_MEMORY_TOKEN",
     }
     conflicting_names = reserved_names.intersection(secrets)

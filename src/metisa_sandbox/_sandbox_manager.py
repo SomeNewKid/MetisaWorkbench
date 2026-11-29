@@ -227,6 +227,7 @@ def run_metisa_container_workload_in_sandbox(
                 sandbox_context,
                 squid_proxy_container,
                 llm_broker_container,
+                public_key_pem,
             )
             _start_docker_container(llm_broker_container)
             if llm_broker_container.secrets_key is not None:
@@ -493,6 +494,16 @@ def _create_workload_tokens(
             lifetime=token_lifetime,
         )
         workload_tokens["METISA_MCP_SERVER_TOKEN"] = mcp_server_token
+
+    if sandbox_requirements.is_llm_broker_required:
+        llm_broker_token = issue_run_token(
+            private_key=private_key,
+            user_sid=user_sid,
+            run_identifier=run_identifier,
+            audience="metisa-llm-broker",
+            lifetime=token_lifetime,
+        )
+        workload_tokens["METISA_LLM_BROKER_TOKEN"] = llm_broker_token
 
     if sandbox_requirements.is_agent_memory_required:
         agent_memory_token = issue_run_token(
@@ -844,6 +855,7 @@ def _create_llm_broker_container(
     sandbox_context: SandboxContext,
     squid_proxy_container: SandboxContainer,
     llm_broker_container: SandboxContainer,
+    public_key_pem: bytes,
 ) -> None:
     with terminal_status(
         running="Creating LLM Broker container...",
@@ -858,7 +870,10 @@ def _create_llm_broker_container(
             ],
         )
         llm_broker_creation = create_llm_broker_container(
-            specification, sandbox_context, llm_broker_creation_context
+            specification,
+            sandbox_context,
+            llm_broker_creation_context,
+            public_key_pem,
         )
         llm_broker_container.set_created(llm_broker_creation)
 

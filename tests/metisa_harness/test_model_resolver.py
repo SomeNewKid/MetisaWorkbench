@@ -10,10 +10,9 @@ import httpx2
 import pytest
 from openai import APIConnectionError, APIStatusError
 
+from metisa_common.clients.llm_client import LLM_BROKER_URL
 from metisa_harness.harness import AgentHarness
 from metisa_harness.models import AgentDefinition
-
-_BROKER_BASE_URL = "http://metisa-llm-broker:8000/v1"
 
 
 @pytest.mark.parametrize("model_alias", ["granite-4-1b", "gpt-4o"])
@@ -32,16 +31,16 @@ def test_run_uses_broker_for_configured_model_alias(
     )
 
     assert result.final_output == "Broker answer."
-    factory.assert_called_once()
-    assert factory.call_args.kwargs["base_url"] == _BROKER_BASE_URL
-    assert factory.call_args.kwargs["http_client"] is http_client_factory.return_value
-    http_client_factory.assert_called_once_with(trust_env=False)
+    factory.assert_called_once_with()
+    factory.return_value.__aenter__.assert_awaited_once_with()
+    factory.return_value.__aexit__.assert_awaited_once_with(None, None, None)
+    http_client_factory.assert_not_called()
     client.models.list.assert_not_awaited()
     client.chat.completions.create.assert_awaited_once()
     assert client.chat.completions.create.await_args.kwargs["model"] == model_alias
 
 
-@pytest.mark.parametrize("status_code", [None, 404, 503])
+@pytest.mark.parametrize("status_code", [None, 401, 404, 503])
 def test_run_propagates_broker_completion_error(
     agent: AgentDefinition,
     broker_endpoint: tuple[MagicMock, AsyncMock],
@@ -49,7 +48,7 @@ def test_run_propagates_broker_completion_error(
 ) -> None:
     """Broker connection and HTTP errors propagate without provider fallback."""
     factory, client = broker_endpoint
-    request = httpx2.Request("POST", f"{_BROKER_BASE_URL}/chat/completions")
+    request = httpx2.Request("POST", f"{LLM_BROKER_URL}/v1/chat/completions")
     error: APIConnectionError | APIStatusError
     if status_code is None:
         error = APIConnectionError(request=request)
@@ -65,7 +64,7 @@ def test_run_propagates_broker_completion_error(
         asyncio.run(AgentHarness.run(agent, run_identifier="run-test", prompt="Hi"))
 
     assert caught.value is error
-    factory.assert_called_once()
-    assert factory.call_args.kwargs["base_url"] == _BROKER_BASE_URL
+    factory.assert_called_once_with()
+    factory.return_value.__aexit__.assert_awaited_once()
     client.models.list.assert_not_awaited()
     client.chat.completions.create.assert_awaited_once()

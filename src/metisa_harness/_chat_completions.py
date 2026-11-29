@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from copy import deepcopy
 
 import httpx2
@@ -34,12 +35,14 @@ class OpenAiLlmClient:
         api_key: str | None = None,
         trust_env: bool = True,
         supports_tool_choice: bool = True,
+        client_factory: Callable[[], AsyncOpenAI] | None = None,
     ) -> None:
         self._model = model
         self._base_url = base_url
         self._api_key = api_key
         self._trust_env = trust_env
         self._supports_tool_choice = supports_tool_choice
+        self._client_factory = client_factory
 
     async def complete(
         self,
@@ -74,9 +77,18 @@ class OpenAiLlmClient:
         if tool_definitions and self._supports_tool_choice:
             tool_choice_label = "auto"
 
+        if self._client_factory is None:
+            sdk_client = AsyncOpenAI(
+                base_url=self._base_url,
+                api_key=self._api_key,
+                http_client=httpx2.AsyncClient(trust_env=self._trust_env),
+            )
+        else:
+            sdk_client = self._client_factory()
+
         request_details = {
             "model": self._model,
-            "base_url": self._base_url,
+            "base_url": str(sdk_client.base_url),
             "messages": request_messages,
             "tools": tool_definitions,
             "tool_choice": tool_choice_label,
@@ -87,11 +99,7 @@ class OpenAiLlmClient:
             json.dumps(request_details, ensure_ascii=False, indent=2),
         )
 
-        async with AsyncOpenAI(
-            base_url=self._base_url,
-            api_key=self._api_key,
-            http_client=httpx2.AsyncClient(trust_env=self._trust_env),
-        ) as client:
+        async with sdk_client as client:
             completion = await client.chat.completions.create(
                 model=self._model,
                 messages=request_messages,

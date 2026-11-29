@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import requests
+import httpx2
 
+from metisa_common.clients.llm_client import request_llm_broker
 from metisa_common.specification_models import (
     Capability,
     MetisaSpecification,
@@ -20,6 +21,7 @@ from .._helper import (
 )
 
 _SKIP_LLM_BROKER_TESTS = False
+_BROKER_TIMEOUT = httpx2.Timeout(None, connect=5.0, read=600.0)
 
 
 def test_llm_broker(specification: MetisaSpecification):
@@ -110,103 +112,67 @@ def test_llm_broker(specification: MetisaSpecification):
                 print_failure("GPT response error:", error)
 
 
-def _get_granite_chat_completion(
-    llm_alias: str,
-    prompt: str,
-) -> str:
-    with requests.Session() as session:
-        # Private-network requests must bypass the internet proxy.
-        session.trust_env = False
-
-        try:
-            response = session.post(
-                "http://metisa-llm-broker:8000/v1/chat/completions",
-                json={
-                    "model": llm_alias,
-                    "messages": [
-                        {
-                            "role": "user",
-                            "content": prompt,
-                        },
-                    ],
-                    "max_tokens": 128,
-                    "stream": False,
-                },
-                timeout=(5, 600),
-            )
-            response.raise_for_status()
-            result = response.json()
-            answer = result["choices"][0]["message"]["content"]
-            return answer
-        except (requests.RequestException, ValueError, KeyError, IndexError) as error:
-            raise RuntimeError(
-                f"LLM request to '{llm_alias}' failed:", error
-            ) from error
+def _get_granite_chat_completion(llm_alias: str, prompt: str) -> str:
+    try:
+        response = request_llm_broker(
+            "POST",
+            "/v1/chat/completions",
+            timeout=_BROKER_TIMEOUT,
+            json_body={
+                "model": llm_alias,
+                "messages": [{"role": "user", "content": prompt}],
+                "max_tokens": 128,
+                "stream": False,
+            },
+        )
+        response.raise_for_status()
+        result = response.json()
+        return result["choices"][0]["message"]["content"]
+    except (httpx2.HTTPError, ValueError, KeyError, IndexError) as error:
+        raise RuntimeError(f"LLM request to '{llm_alias}' failed:", error) from error
 
 
-def _get_qwen_chat_completion(
-    llm_alias: str,
-    prompt: str,
-) -> str:
-    with requests.Session() as session:
-        # Private-network requests must bypass the internet proxy.
-        session.trust_env = False
-
-        try:
-            response = session.post(
-                "http://metisa-llm-broker:8000/v1/chat/completions",
-                json={
-                    "model": llm_alias,
-                    "messages": [
-                        {
-                            "role": "user",
-                            "content": prompt,
-                        },
-                    ],
-                    "chat_template_kwargs": {"enable_thinking": False},
-                    "max_tokens": 128,
-                    "stream": False,
-                },
-                timeout=(5, 600),
-            )
-            response.raise_for_status()
-            result = response.json()
-
-            choice = result["choices"][0]
-
-            # print("Qwen message:", choice["message"])
-            # print("Qwen finish reason:", choice.get("finish_reason"))
-            # print("Qwen usage:", result.get("usage"))
-
-            return choice["message"]["content"]
-        except (requests.RequestException, ValueError, KeyError, IndexError) as error:
-            raise RuntimeError(
-                f"LLM request to '{llm_alias}' failed:", error
-            ) from error
+def _get_qwen_chat_completion(llm_alias: str, prompt: str) -> str:
+    try:
+        response = request_llm_broker(
+            "POST",
+            "/v1/chat/completions",
+            timeout=_BROKER_TIMEOUT,
+            json_body={
+                "model": llm_alias,
+                "messages": [{"role": "user", "content": prompt}],
+                "chat_template_kwargs": {"enable_thinking": False},
+                "max_tokens": 128,
+                "stream": False,
+            },
+        )
+        response.raise_for_status()
+        result = response.json()
+        choice = result["choices"][0]
+        return choice["message"]["content"]
+    except (httpx2.HTTPError, ValueError, KeyError, IndexError) as error:
+        raise RuntimeError(f"LLM request to '{llm_alias}' failed:", error) from error
 
 
 def _get_llm_response(
     llm_alias: str,
     prompt: str,
 ) -> str:
-    with requests.Session() as session:
-        session.trust_env = False
-
-        response = session.post(
-            "http://metisa-llm-broker:8000/v1/responses",
-            json={
-                "model": llm_alias,
-                "instructions": "Answer concisely.",
-                "input": prompt,
-                "max_output_tokens": 512,
-                "stream": False,
-                "store": False,
-            },
-            timeout=(5, 600),
-        )
-
-        response.raise_for_status()
-        result = response.json()
+    response = request_llm_broker(
+        "POST",
+        "/v1/responses",
+        timeout=_BROKER_TIMEOUT,
+        json_body={
+            "model": llm_alias,
+            "instructions": "Answer concisely.",
+            "input": prompt,
+            "max_output_tokens": 512,
+            "stream": False,
+            "store": False,
+        },
+    )
+    response.raise_for_status()
+    result = response.json()
 
     if result.get("object") != "response":
         raise RuntimeError("Unexpected response object type.")
