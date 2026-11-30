@@ -6,6 +6,8 @@ import time
 from collections.abc import Generator
 from contextlib import contextmanager
 
+from metisa_common.terminal_helper import strip_terminal_controls
+
 _RESET = "\033[0m"
 _GREEN = "\033[32m"
 _RED = "\033[31m"
@@ -77,5 +79,7 @@ def print_caution(*args: object) -> None:
 
 
 def _print_colored(color: str, *args: object) -> None:
-    colored_args = [f"{color}{arg}{_RESET}" for arg in args]
+    colored_args = [
+        f"{color}{strip_terminal_controls(str(arg))}{_RESET}" for arg in args
+    ]
     print(*colored_args, flush=True)

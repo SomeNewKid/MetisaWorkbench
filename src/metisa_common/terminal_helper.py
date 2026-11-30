@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import sys
 import threading
@@ -15,6 +16,18 @@ FAILURE_INDICATOR = "x"
 
 _SPINNER_FRAMES = tuple("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
 _SPINNER_INTERVAL_SECONDS = 0.1
+
+_TERMINAL_SEQUENCES = re.compile(
+    # OSC, including terminal hyperlinks and title changes.
+    r"(?:\x1b\]|\x9d)[^\x07\x1b\x90\x98\x9c-\x9f]*(?:\x07|\x1b\\|\x9c)"
+    # Other terminated control strings.
+    r"|(?:\x1b[P^_X]|[\x90\x98\x9e\x9f])[^\x1b\x90\x98\x9c-\x9f]*(?:\x1b\\|\x9c)"
+    # CSI, including colors, cursor movement, and screen clearing.
+    r"|(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]"
+    # Other escape sequences.
+    r"|\x1b[ -/]*[0-~]"
+)
+_TERMINAL_CONTROLS = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]")
 
 
 class TerminalStatus:
@@ -157,6 +170,23 @@ def screen_user_input(
         raise RuntimeError("Screened user input was disallowed.")
 
     return screened_text
+
+
+# The order matters.
+# Removing complete sequences first discards their payloads,
+# such as the hidden URL in a terminal hyperlink.
+# The second pass removes leftover control characters,
+# including bare carriage returns, backspaces, and bells.
+# For example, "\x1b[31mFirst\x1b[0m\r\nSecond\x07" becomes "First\nSecond"
+# (before an agent-specific terminal helper applies its own color).
+def strip_terminal_controls(
+    value: str,
+) -> str:
+    """Strip terminal controls while preserving LF and CRLF line breaks."""
+    value = value.replace("\r\n", "\n")
+    value = _TERMINAL_SEQUENCES.sub("", value)
+    value = _TERMINAL_CONTROLS.sub("", value)
+    return value
 
 
 def _get_spinner_frames(stream: TextIO) -> tuple[str, ...]:

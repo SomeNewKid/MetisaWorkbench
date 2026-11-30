@@ -34,6 +34,9 @@ from metisa_harness import (
     AgentHarness,
     LifecycleEvent,
 )
+from metisa_harness.context_managers import (
+    RecalledMemoryContextBuilder,
+)
 from metisa_harness.models import (
     RunResult,
 )
@@ -78,6 +81,7 @@ _specification: MetisaSpecification = load_specification(_metisa_json_path)
 
 _USE_HOT_PATH_MEMORIES = True
 _USE_REFLECTION_MEMORIES = True
+_RECORD_INSTRUCTIONS = False
 _RECORD_MEMORY_SNAPSHOTS = False
 
 
@@ -280,35 +284,15 @@ async def _run_agent_model(
             issue_refund,
         ]
 
+        memories: dict[str, str] = {}
+
         if use_memory:
             if _USE_HOT_PATH_MEMORIES:
                 tools.append(save_memory)
 
-                instructions.append(
-                    dedent("""
-                    If the user provides information relevant to agent memory, 
-                    such as his or her name or other personal details,
-                    save each fact separately using the save_memory tool.
-                    """)
-                )
-
             await _record_snapshot("snapshot-before-run.md")
 
             memories = await asyncio.to_thread(get_all_memories)
-            if isinstance(memories, dict) and memories:
-                memory_lines = []
-                for subject, text in memories.items():
-                    if not isinstance(subject, str) or not subject.strip():
-                        continue
-                    if not isinstance(text, str) or not text.strip():
-                        continue
-                    memory_lines.append(f"{subject}: {text}")
-
-                if memory_lines:
-                    memory_intro = "Here are the memories saved from previous sessions:"
-                    memory_lines.insert(0, memory_intro)
-
-                    instructions.append("\n".join(memory_lines))
 
         complete_instructions = "\n".join(instructions)
 
@@ -338,9 +322,10 @@ async def _run_agent_model(
 
             result = await AgentHarness.run(
                 main_agent,
-                run_identifier=run_identifier,
                 prompt=prompt,
+                run_identifier=run_identifier,
                 max_turns=max_turns,
+                context_builder=RecalledMemoryContextBuilder(memories),
                 event_handler=partial(_write_lifecycle_event, model_name=model_name),
             )
 
@@ -518,6 +503,9 @@ class _FactsList(BaseModel):
 def _record_instructions(
     instructions: str,
 ) -> None:
+    if not _RECORD_INSTRUCTIONS:
+        return
+
     output_dir = os.environ.get("SANDBOX_OUTPUT_DIR", "")
     if not output_dir:
         return

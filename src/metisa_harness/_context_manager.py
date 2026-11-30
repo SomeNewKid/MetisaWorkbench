@@ -28,7 +28,7 @@ class FullHistoryContextBuilder(ContextBuilder):
         tool_registry: dict[str, RegisteredTool],
         messages: list[LlmMessage],
     ) -> ModelContext:
-        """Build the context for presentation to the model."""
+        """Build the context for the next model call."""
         tools = [
             registered.tool
             for registered in tool_registry.values()
