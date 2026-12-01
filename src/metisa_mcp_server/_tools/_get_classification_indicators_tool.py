@@ -16,9 +16,12 @@ from metisa_common.mcp_helper import with_output_schema
 
 @with_output_schema(PROMPT_GUARD_CLASSIFICATION_SCHEMA)
 def get_classification_indicators(
-    text: Annotated[str, Field(description="The text to classify")],
+    text: Annotated[str, Field(description="The passage to classify.")],
 ) -> dict[str, object]:
-    """Return the classification of the provided text."""
+    """Return Prompt Guard classification indicators for the supplied text.
+
+    Use when the indicators themselves are needed.
+    """
     _validate_arguments(text)
 
     result = _execute_tool(text)

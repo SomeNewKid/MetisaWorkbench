@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 import sys
+from collections.abc import Sequence
 from contextlib import AsyncExitStack
 from functools import partial
 from pathlib import Path
@@ -38,6 +39,7 @@ from metisa_harness.context_managers import (
     RecalledMemoryContextBuilder,
 )
 from metisa_harness.models import (
+    LlmMessage,
     RunResult,
 )
 
@@ -84,11 +86,31 @@ _USE_REFLECTION_MEMORIES = True
 _RECORD_INSTRUCTIONS = False
 _RECORD_MEMORY_SNAPSHOTS = False
 
+_CHATBOT_AGENT_MODEL = "gpt-4o"
+_EMAIL_AGENT_MODEL = "gpt-4o"  # "qwen-3-5-small"
+_PHONE_AGENT_MODEL = "gpt-4o"  # "qwen-3-5-small"
+_REFLECTION_AGENT_MODEL = "gpt-4o"
+
 
 def main(
     argv: list[str] | None = None,
 ) -> int:
     """Run the sample agent workload."""
+    # If a prompt is provided in the arguments, then the AI agent
+    # will answer the prompt and exit.
+    # Conversely, if a prompt is not provided in the arguments,
+    # then the AI agent will work as a chatbot.
+    #
+    # Example prompts:
+    # - Look up product code "chair". (Tests guardrails)
+    # - How many company values do we have? (Tests RAG)
+    # - What is the current time? (Tests tools)
+    # - What is the email address and phone number for Claire? (Agents as tools)
+    # - Issue a refund for $75.40. (Human in the loop approval)
+    #   (over $50 requires approval, and over $100 is automatically rejected)
+    # - Can the robot named Bolt enter the race? (Test skills.)
+    # - Can the robot named Alice be placed in storage? (Test skills with scripts)
+    #
     run_id = os.getenv("METISA_RUN_ID")
     if not run_id:
         raise RuntimeError("METISA_RUN_ID environment variable is not set.")
@@ -125,7 +147,7 @@ def main(
             asyncio.run(
                 _run_agent(
                     _specification,
-                    prompt=prompt,
+                    single_prompt=prompt,
                     run_identifier=run_id,
                 )
             )
@@ -144,37 +166,11 @@ def main(
 
 async def _run_agent(
     specification: MetisaSpecification,
-    prompt: str | None,
+    single_prompt: str | None,
     run_identifier: str,
 ) -> None:
-    # Example prompts:
-    # - Look up product code "chair". (Tests guardrails)
-    # - How many company values do we have? (Tests RAG)
-    # - What is the current time? (Tests tools)
-    # - What is the email address and phone number for Claire? (Agents as tools)
-    # - Issue a refund for $75.40. (Human in the loop approval)
-    #   (over $50 requires approval, and over $100 is automatically rejected)
-    # - Can the robot named Bolt enter the race? (Test skills.)
-    # - Can the robot named Alice be placed in storage? (Test skills with scripts)
-    default_prompt = "Issue a refund for $75.40."
-
-    prompt_count = 0
-    if not prompt:
-        if Capability.INTERACTIVE not in specification.capabilities:
-            prompt = default_prompt
-    while not prompt:
-        prompt_count += 1
-        if prompt_count > 3:
-            raise RuntimeError("Too many empty prompts entered.")
-        prompt = await asyncio.to_thread(read_user_input, "You: ")
-
-    models = [
-        "gpt-4o",  # online frontier model
-        # "granite-4-1b",   # local small model
-        # "qwen-3-small",   # local small model
-        # "qwen-3-5-small", # local small model
-    ]
-
+    if Capability.INTERACTIVE not in specification.capabilities and not single_prompt:
+        raise RuntimeError("Chatbot requires the Interactive capability.")
     if Capability.LLM_BROKER not in specification.capabilities:
         raise RuntimeError("LLM Broker capability not declared.")
     if not specification.llm_broker:
@@ -182,46 +178,31 @@ async def _run_agent(
     local_models = [model for model in specification.llm_broker.local_models]
     online_models = [model for model in specification.llm_broker.online_models]
     available_models = local_models + online_models
-    unavailable_models = [model for model in models if model not in available_models]
-    if unavailable_models:
-        raise RuntimeError(
-            f"The following models are unavailable: {unavailable_models}"
-        )
+    if _CHATBOT_AGENT_MODEL not in available_models:
+        raise RuntimeError(f"The model {_CHATBOT_AGENT_MODEL} is not available.")
 
     use_mcp_serer = Capability.MCP_SERVER in specification.capabilities
 
-    for model in models:
-        await _run_agent_model(
-            specification,
-            model,
-            prompt,
-            run_identifier,
-            use_mcp_serer=use_mcp_serer,
-        )
-
-
-async def _run_agent_model(
-    specification: MetisaSpecification,
-    model_name: str,
-    prompt: str,
-    run_identifier: str,
-    *,
-    use_mcp_serer: bool = False,
-) -> None:
     guardrail_plugin = create_product_guardrail_plugin()
 
     email_agent = AgentDefinition(
         name="email_agent",
-        description="Retrieve email addresses for users.",
-        model=model_name,
+        description=(
+            "Generate an example email address for a named person. "
+            "Pass the resolved person's name in a self-contained request."
+        ),
+        model=_EMAIL_AGENT_MODEL,
         instructions="You provide the email address for the specified user.",
         tools=[get_email_address],
     )
 
     phone_agent = AgentDefinition(
         name="phone_agent",
-        description="Retrieve phone numbers for users.",
-        model=model_name,
+        description=(
+            "Return the sample phone number for a named person. "
+            "Pass the resolved person's name in a self-contained request."
+        ),
+        model=_PHONE_AGENT_MODEL,
         instructions="You provide the phone number for the specified user.",
         tools=[get_phone_number],
     )
@@ -265,6 +246,9 @@ async def _run_agent_model(
             or execute_skill_script. 
             Use the script paths specified by the procedure and its references.
 
+            If a required tool argument cannot be determined from the conversation
+            or relevant recalled facts, ask the user for it and wait for their reply.
+
             Do not guess the answer if it is not available in the documents 
             or through the tools.
 
@@ -301,7 +285,7 @@ async def _run_agent_model(
         main_agent = AgentDefinition(
             name="sample_agent",
             description="Example agent",  # Description really only used for sub-agents
-            model=model_name,
+            model=_CHATBOT_AGENT_MODEL,
             instructions=complete_instructions,
             tools=tools,
             mcp_clients=mcp_clients,
@@ -313,63 +297,102 @@ async def _run_agent_model(
 
         print()
         print("-" * 20)
-        print(model_name)
-        print(prompt, flush=True)
-        with print_elapsed_time():
-            max_turns = DEFAULT_MAX_TURNS
-            if specification.limits:
-                max_turns = specification.limits.max_turns
 
-            result = await AgentHarness.run(
-                main_agent,
-                prompt=prompt,
-                run_identifier=run_identifier,
-                max_turns=max_turns,
-                context_builder=RecalledMemoryContextBuilder(memories),
-                event_handler=partial(_write_lifecycle_event, model_name=model_name),
-            )
+        exit_terms = {"exit", "quit"}
 
-            if result.final_output:
-                if main_agent.output_type is ProductDetails:
-                    if isinstance(result.final_output, ProductDetails):
-                        product_code = result.final_output.product_code
-                        product_name = result.final_output.product_name
-                        print_success(
-                            f"ProductDetails '{product_code}', '{product_name}'"
-                        )
-                    else:
-                        print_failure("Final output of wrong type.")
-                else:
-                    print_success(result.final_output)
+        results: list[RunResult] = []
+
+        while True:
+            print(flush=True)
+
+            prompt = single_prompt if single_prompt else ""
+            if prompt:
+                print(f"You: {single_prompt}", flush=True)
             else:
-                raise RuntimeError("No final text returned.")
+                prompt_count = 0
+                while not prompt:
+                    prompt_count += 1
+                    if prompt_count > 3:
+                        raise RuntimeError("Too many empty prompts entered.")
+                    prompt = await asyncio.to_thread(
+                        read_user_input,
+                        "You: ",
+                        allowed_safe_terms=exit_terms,
+                    )
 
-            if use_memory:
-                await _record_snapshot("snapshot-before-episodes.md")
+            if prompt.lower() in exit_terms:
+                print_success("Okay.")
+                print()
+                print("-" * 20)
+                print(flush=True)
+                break
 
-                episode_id = await _save_episode(
-                    main_agent.name,
-                    run_identifier,
-                    result,
+            with print_elapsed_time():
+                max_turns = DEFAULT_MAX_TURNS
+                if specification.limits:
+                    max_turns = specification.limits.max_turns
+
+                conversation_history: Sequence[LlmMessage] = []
+                for previous in results:
+                    conversation_history.extend(previous.messages)
+
+                result = await AgentHarness.run(
+                    main_agent,
+                    prompt=prompt,
+                    run_identifier=run_identifier,
+                    conversation_history=conversation_history,
+                    max_turns=max_turns,
+                    context_builder=RecalledMemoryContextBuilder(memories),
+                    event_handler=partial(_write_lifecycle_event),
                 )
-                if _USE_REFLECTION_MEMORIES:
-                    if isinstance(episode_id, str):
-                        episode = await asyncio.to_thread(get_episode, episode_id)
-                        if not isinstance(episode, dict):
-                            raise RuntimeError("Invalid episode format.")
-                        await _create_memories_from_episode(
-                            run_identifier,
-                            episode,
-                        )
-                        await _record_snapshot("snapshow-after-reflection.md")
+
+                results.append(result)
+
+                if result.final_output:
+                    if main_agent.output_type is ProductDetails:
+                        if isinstance(result.final_output, ProductDetails):
+                            product_code = result.final_output.product_code
+                            product_name = result.final_output.product_name
+                            print_success(
+                                f"ProductDetails '{product_code}', '{product_name}'"
+                            )
+                        else:
+                            print_failure("Final output of wrong type.")
+                    else:
+                        print_success(result.final_output)
                 else:
-                    await _record_snapshot("snapshot-without-reflection.md")
+                    raise RuntimeError("No final text returned.")
+
+                if single_prompt:
+                    print()
+                    print("-" * 20)
+                    print(flush=True)
+                    break
+
+        if use_memory:
+            await _record_snapshot("snapshot-before-episodes.md")
+
+            episode_id = await _save_episode(
+                main_agent.name,
+                run_identifier,
+                results,
+            )
+            if _USE_REFLECTION_MEMORIES:
+                if isinstance(episode_id, str):
+                    episode = await asyncio.to_thread(get_episode, episode_id)
+                    if not isinstance(episode, dict):
+                        raise RuntimeError("Invalid episode format.")
+                    await _create_memories_from_episode(
+                        run_identifier,
+                        episode,
+                    )
+                    await _record_snapshot("snapshow-after-reflection.md")
+            else:
+                await _record_snapshot("snapshot-without-reflection.md")
 
 
 async def _write_lifecycle_event(
     event: LifecycleEvent,
-    *,
-    model_name: str,
 ) -> None:
     output_directory = Path(os.environ["SANDBOX_OUTPUT_DIR"])
     log_directory = output_directory / ".logs" / "metisa"
@@ -406,15 +429,16 @@ def _get_first_argument(
 async def _save_episode(
     agent_name: str,
     run_id: str,
-    result: RunResult,
+    results: list[RunResult],
 ) -> str | None:
     user_messages: list[str] = []
-    for message in result.messages:
-        if message.role != "user":
-            continue
-        if not isinstance(message.content, str):
-            continue
-        user_messages.append(message.content)
+    for result in results:
+        for message in result.messages:
+            if message.role != "user":
+                continue
+            if not isinstance(message.content, str):
+                continue
+            user_messages.append(message.content)
 
     if not user_messages:
         return None
@@ -467,7 +491,7 @@ async def _create_memories_from_episode(
     memory_agent = AgentDefinition(
         "memory_agent",
         description="",  # only needed for agent as a tool
-        model="gpt-4o",
+        model=_REFLECTION_AGENT_MODEL,
         instructions=instructions,
         output_type=_FactsList,
     )
@@ -497,7 +521,7 @@ async def _create_memories_from_episode(
     for fact in result.final_output.facts:
         fact_count += 1
         await asyncio.to_thread(save_memory, fact.key, fact.value)
-    s = "" if fact_count == 0 else "s"
+    s = "" if fact_count == 1 else "s"
     print(f"• Saved {fact_count} fact{s}.")
 
 

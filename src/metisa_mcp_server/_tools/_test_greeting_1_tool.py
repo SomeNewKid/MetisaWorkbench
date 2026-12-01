@@ -18,7 +18,7 @@ _TOOL_RESULT_SCHEMA = {
 
 @with_output_schema(_TOOL_RESULT_SCHEMA)
 def test_greeting_1() -> dict[str, object]:
-    """Return a test response."""
+    """Return a fixed greeting for an MCP connectivity test."""
     _validate_arguments()
 
     result = _execute_tool()

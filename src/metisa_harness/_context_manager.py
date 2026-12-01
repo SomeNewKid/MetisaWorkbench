@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from mcp import Tool
 
 from ._tools import (
@@ -26,9 +28,11 @@ class FullHistoryContextBuilder(ContextBuilder):
         *,
         agent: AgentDefinition,
         tool_registry: dict[str, RegisteredTool],
+        conversation_history: Sequence[LlmMessage] | None = None,
         messages: list[LlmMessage],
     ) -> ModelContext:
         """Build the context for the next model call."""
+        conversation = _create_conversation(conversation_history, messages)
         tools = [
             registered.tool
             for registered in tool_registry.values()
@@ -36,7 +40,7 @@ class FullHistoryContextBuilder(ContextBuilder):
         ]
         return ModelContext(
             instructions=agent.instructions,
-            messages=messages,
+            messages=conversation,
             tools=tools,
         )
 
@@ -79,3 +83,20 @@ def _tool_call_was_completed(
             return True
 
     return False
+
+
+def _create_conversation(
+    previous_messages: Sequence[LlmMessage] | None,
+    new_messages: list[LlmMessage],
+) -> list[LlmMessage]:
+    conversation: list[LlmMessage] = []
+    if previous_messages is not None:
+        for previous_message in previous_messages:
+            if previous_message.role == "user":
+                conversation.append(previous_message)
+            elif (
+                previous_message.role == "assistant" and not previous_message.tool_calls
+            ):
+                conversation.append(previous_message)
+
+    return conversation + new_messages

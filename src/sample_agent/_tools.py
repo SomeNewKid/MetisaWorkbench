@@ -5,11 +5,19 @@ from __future__ import annotations
 import json
 import logging
 from datetime import datetime
+from typing import Annotated
 from uuid import uuid4
+
+from pydantic import Field
 
 from metisa_common.mcp_helper import with_output_schema
 
 _LOGGER = logging.getLogger(__name__)
+
+_PERSON_NAME_DESCRIPTION = (
+    "The specific person's name, resolved from the request or conversation. "
+    "If the person is unknown or ambiguous, ask the user before calling this tool."
+)
 
 _DATE_TIME_RESULT_SCHEMA = {
     "type": "object",
@@ -102,10 +110,14 @@ _ROBOT_BATTERY_RESULT_SCHEMA = {
 
 @with_output_schema(_EMAIL_ADDRESS_RESULT_SCHEMA)
 def get_email_address(
-    user: str,
+    person_name: Annotated[
+        str, Field(min_length=1, description=_PERSON_NAME_DESCRIPTION)
+    ],
 ) -> dict[str, object]:
-    """Get the email address for the specified user."""
-    user_name = user.lower().replace(" ", "-")
+    """Generate an example email address for a named person."""
+    if not person_name:
+        raise ValueError("Person name must be provided.")
+    user_name = person_name.lower().replace(" ", "-")
     email_address = f"{user_name}@example.com"
     return {
         "email_address": email_address,
@@ -114,9 +126,13 @@ def get_email_address(
 
 @with_output_schema(_PHONE_NUMBER_RESULT_SCHEMA)
 def get_phone_number(
-    user: str,
+    person_name: Annotated[
+        str, Field(min_length=1, description=_PERSON_NAME_DESCRIPTION)
+    ],
 ) -> dict[str, object]:
-    """Get the email address for the specified user."""
+    """Return the fixed example phone number for a named person."""
+    if not person_name:
+        raise ValueError("Person name must be provided.")
     return {
         "phone_number": "555-1234",
     }
@@ -124,10 +140,9 @@ def get_phone_number(
 
 @with_output_schema(_DATE_TIME_RESULT_SCHEMA)
 def get_current_date_time() -> dict[str, object]:
-    """
-    Return the current local date, time, day of the week, and UTC offset.
+    """Return the runtime's local date, time, weekday, and UTC offset in minutes.
 
-    Day of the week is represented as an integer, where Monday is 1 and Sunday is 7.
+    The ISO weekday number ranges from 1 for Monday to 7 for Sunday.
     """
     _LOGGER.debug("get_current_date_time request")
     now = datetime.now().astimezone()
@@ -156,9 +171,15 @@ def get_current_date_time() -> dict[str, object]:
 
 @with_output_schema(_PRODUCT_RESULT_SCHEMA)
 def get_product_details(
-    product_code: str,
+    product_code: Annotated[
+        str,
+        Field(
+            description="The product code exactly as supplied by the user, "
+            "including capitalization and surrounding spaces."
+        ),
+    ],
 ) -> dict[str, object]:
-    """Look up a product using its product code."""
+    """Look up a product name by code and indicate when the code is unknown."""
     _LOGGER.debug("get_product_details request")
 
     result: dict[str, object] = {
@@ -176,9 +197,19 @@ def get_product_details(
 
 @with_output_schema(_ISSUE_REFUND_RESULT_SCHEMA)
 def issue_refund(
-    refund_amount_cents: int,
+    refund_amount_cents: Annotated[
+        int,
+        Field(
+            ge=1,
+            le=10_000,
+            description="The refund amount in cents. For example, $75.40 is 7540.",
+        ),
+    ],
 ) -> dict[str, object]:
-    """Issue a refund with the specified refund amount, in cents."""
+    """Simulate issuing a refund and return a refund ID.
+
+    Amounts above $50 require user approval.
+    """
     refund_id = f"refund_{uuid4().hex}"
     return {
         "refund_id": refund_id,
@@ -187,9 +218,18 @@ def issue_refund(
 
 @with_output_schema(_ROBOT_BATTERY_RESULT_SCHEMA)
 def get_robot_battery_charge(
-    robot_name: str,
+    robot_name: Annotated[
+        str,
+        Field(
+            description=(
+                "The specific name of the robot being checked, such as Alice. "
+                "If the name is unknown or ambiguous, ask the user before "
+                "calling this tool. Phrases such as 'my robot' are not names."
+            ),
+        ),
+    ],
 ) -> dict[str, object]:
-    """Get the battery charge for the named robot."""
+    """Return the named robot's sample battery charge as a percentage from 0 to 100."""
     if not robot_name.strip():
         raise ValueError("Robot name is required.")
 
@@ -201,9 +241,18 @@ def get_robot_battery_charge(
 
 @with_output_schema(_ROBOT_TEMPERATURE_RESULT_SCHEMA)
 def get_robot_motor_temperature(
-    robot_name: str,
+    robot_name: Annotated[
+        str,
+        Field(
+            description=(
+                "The specific name of the robot being checked, such as Alice. "
+                "If the name is unknown or ambiguous, ask the user before "
+                "calling this tool. Phrases such as 'my robot' are not names."
+            ),
+        ),
+    ],
 ) -> dict[str, object]:
-    """Get the motor temperature for the named robot."""
+    """Return the named robot's sample motor temperature in degrees Celsius."""
     if not robot_name.strip():
         raise ValueError("Robot name is required.")
 

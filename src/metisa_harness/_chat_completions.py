@@ -10,6 +10,7 @@ from mcp.types import Tool
 from openai import AsyncOpenAI, omit
 from openai.types.chat import (
     ChatCompletionFunctionToolParam,
+    ChatCompletionMessageFunctionToolCallParam,
     ChatCompletionMessageParam,
 )
 
@@ -192,23 +193,32 @@ class OpenAiLlmClient:
                 )
 
             elif message.role == "assistant":
-                converted.append(
+                tool_calls: list[ChatCompletionMessageFunctionToolCallParam] = [
                     {
-                        "role": "assistant",
-                        "content": message.content,
-                        "tool_calls": [
-                            {
-                                "id": tool_call.id,
-                                "type": "function",
-                                "function": {
-                                    "name": tool_call.name,
-                                    "arguments": tool_call.arguments,
-                                },
-                            }
-                            for tool_call in message.tool_calls
-                        ],
+                        "id": tool_call.id,
+                        "type": "function",
+                        "function": {
+                            "name": tool_call.name,
+                            "arguments": tool_call.arguments,
+                        },
                     }
-                )
+                    for tool_call in message.tool_calls
+                ]
+                if tool_calls:
+                    converted.append(
+                        {
+                            "role": "assistant",
+                            "content": message.content,
+                            "tool_calls": tool_calls,
+                        }
+                    )
+                else:
+                    converted.append(
+                        {
+                            "role": "assistant",
+                            "content": message.content,
+                        }
+                    )
 
             else:
                 if message.tool_call_id is None:

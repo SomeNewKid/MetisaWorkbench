@@ -24,9 +24,17 @@ _DOCLING_RESPONSE_SCHEMA = {
 
 @with_output_schema(_DOCLING_RESPONSE_SCHEMA)
 def convert_document_to_markdown(
-    filename: Annotated[str, Field(description="The filename of the document.")],
+    filename: Annotated[
+        str,
+        Field(
+            description=(
+                "The exact document name or relative path from the document list, "
+                "including its extension. Use forward slashes for subdirectories."
+            ),
+        ),
+    ],
 ) -> dict[str, object]:
-    """Return the Markdown for the content of the specified file."""
+    """Convert a stored document to Markdown, retaining its structure."""
     _validate_arguments(filename)
 
     result = _execute_tool(filename)

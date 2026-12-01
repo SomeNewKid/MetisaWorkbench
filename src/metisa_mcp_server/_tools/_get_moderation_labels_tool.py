@@ -16,9 +16,12 @@ from metisa_common.mcp_helper import with_output_schema
 
 @with_output_schema(PROMPT_GUARD_MODERATION_SCHEMA)
 def get_moderation_labels(
-    text: Annotated[str, Field(description="The text to moderate")],
+    text: Annotated[str, Field(description="The passage to evaluate for moderation.")],
 ) -> dict[str, object]:
-    """Return the classificatin of the provided text."""
+    """Return moderation labels for the supplied text.
+
+    Use when the moderation categories are needed.
+    """
     _validate_arguments(text)
 
     result = _execute_tool(text)

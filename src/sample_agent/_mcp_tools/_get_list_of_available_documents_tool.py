@@ -27,7 +27,7 @@ _TOOL_RESULT_SCHEMA = {
 def get_list_of_available_documents() -> dict[str, object]:
     """List available company documents and their filenames.
 
-    Use this to discover filenames before retrieving document content.
+    Use this to find the exact filename for document retrieval, conversion, or search.
     """
     _LOGGER.debug("get_list_of_available_documents request")
 

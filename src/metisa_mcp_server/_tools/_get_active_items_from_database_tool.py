@@ -61,7 +61,7 @@ class _MariaDBConnectionSettings(TypedDict):
 
 @with_output_schema(_TOOL_RESULT_SCHEMA)
 def get_active_items_from_database() -> dict[str, object]:
-    """Return the active items from the database."""
+    """List database items whose status is active, ordered by ID."""
     _validate_arguments()
 
     result = _execute_tool()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Sequence
 from copy import deepcopy
 from dataclasses import replace
 
@@ -47,6 +48,7 @@ class AgentHarness:
         *,
         run_identifier: str,
         llm: LlmClient | None = None,
+        conversation_history: Sequence[LlmMessage] | None = None,
         context_builder: ContextBuilder | None = None,
         max_turns: int = DEFAULT_MAX_TURNS,
         event_handler: EventHandler | None = None,
@@ -61,6 +63,7 @@ class AgentHarness:
                 agent,
                 input=prompt,
                 llm=llm,
+                conversation_history=conversation_history,
                 context_builder=context_builder,
                 max_turns=max_turns,
                 events=events,
@@ -82,6 +85,7 @@ class AgentHarness:
         *,
         input: str,
         llm: LlmClient | None = None,
+        conversation_history: Sequence[LlmMessage] | None = None,
         context_builder: ContextBuilder | None = None,
         max_turns: int = DEFAULT_MAX_TURNS,
         events: LifecycleEmitter,
@@ -139,6 +143,7 @@ class AgentHarness:
             model_context = context_builder.build(
                 agent=agent,
                 tool_registry=tool_registry,
+                conversation_history=conversation_history,
                 messages=messages,
             )
             instructions = model_context.instructions

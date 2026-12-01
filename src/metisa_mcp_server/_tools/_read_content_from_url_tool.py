@@ -25,9 +25,14 @@ _TOOL_RESULT_SCHEMA = {
 
 @with_output_schema(_TOOL_RESULT_SCHEMA)
 def read_content_from_url(
-    url: Annotated[str, Field(description="The URL endpoint.")],
+    url: Annotated[
+        str,
+        Field(
+            description="The full public HTTP or HTTPS page URL, without credentials."
+        ),
+    ],
 ) -> dict[str, object]:
-    """Return plain text from a URL through the Jina Reader sidecar."""
+    """Read the text of a web page to answer questions about its content."""
     _validate_arguments(url)
 
     result = _execute_tool(url)

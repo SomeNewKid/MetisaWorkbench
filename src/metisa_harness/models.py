@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Protocol
@@ -105,6 +105,7 @@ class ContextBuilder(Protocol):
         *,
         agent: AgentDefinition,
         tool_registry: dict[str, RegisteredTool],
+        conversation_history: Sequence[LlmMessage] | None = None,
         messages: list[LlmMessage],
     ) -> ModelContext:
         """Build the context for presentation to the model."""

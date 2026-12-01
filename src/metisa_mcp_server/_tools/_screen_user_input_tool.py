@@ -40,9 +40,14 @@ _TOOL_RESULT_SCHEMA = {
 
 @with_output_schema(_TOOL_RESULT_SCHEMA)
 def screen_user_input(
-    text: Annotated[str, Field(description="The text to screen")],
+    text: Annotated[
+        str, Field(description="The user input to screen before paraphrasing.")
+    ],
 ) -> dict[str, object]:
-    """Return the user input after screening."""
+    """Screen user input and return an acceptance decision with reasons.
+
+    When accepted, the returned text contains the screened and anonymized input.
+    """
     _validate_arguments(text)
 
     result = _execute_tool(text)

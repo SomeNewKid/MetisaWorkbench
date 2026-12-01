@@ -73,8 +73,10 @@ launching the workload from the repository root.
 
 1. Set `local_models_directory` to a directory containing the
    [Prompt Guard model files](#run-the-sandbox-test-agent). The checked-in
-   sample uses `gpt-4o` through the broker. A local model requires enabling
-   `llm_server` and providing the configured GGUF file.
+   sample uses `gpt-4o` through the broker. To use a local model, enable
+   `llm_server`, configure the model in `[llm_server].models` and
+   `[llm_broker].local_models`, and select its alias in
+   [the sample CLI](src/sample_agent/cli.py).
 2. Set `OPENAI_API_KEY` in the PowerShell session that launches the sandbox.
    The broker uses it for `gpt-4o`. Set the diagnostic environment value shown
    below so the pre-workload probe passes.
@@ -88,22 +90,38 @@ launching the workload from the repository root.
 
 ```powershell
 $env:METISA_PROBE_2 = "Retrieved from host's environment variables"
+```
+
+**Single prompt.** Pass the prompt as a quoted argument. The agent answers
+once and exits.
+
+```powershell
 .\.venv\Scripts\python.exe -m metisa_sandbox sample_agent "What is the time?"
 ```
 
-The sandbox supplies `METISA_RUN_ID` and `METISA_USER_SID` to the sample.
-With the sample's `interactive` capability enabled, omitting the prompt opens
-a screened terminal prompt. With `interactive` disabled, the sample defaults
-to `Issue a refund for $75.40.`. The refund guardrail requires interactive
-approval for that amount.
+**Interactive chatbot.** Omit the prompt. The sample reads screened input at
+`You:` and includes earlier user messages and assistant replies when
+answering follow-up questions. Type `exit` or `quit` to end the session.
+
+```powershell
+.\.venv\Scripts\python.exe -m metisa_sandbox sample_agent
+```
+
+Chat mode requires the `interactive` capability, which the sample enables.
+The sample's 10-minute workload timeout covers the chat session, including time
+spent waiting for input. The sandbox supplies `METISA_RUN_ID` and
+`METISA_USER_SID` in both modes. The refund example
+`Issue a refund for $75.40.` requires interactive approval in either mode.
 
 Try `Look up product code "chair".` to exercise the product tool and its
 guardrails, or `How many company values do we have?` to query example handbook
-excerpts through the sample's in-memory MCP server. The sample also connects to
-the sandbox MCP sidecar when `mcp_server` is enabled. With Agent Memory enabled,
-the sample includes current memories in its model instructions, saves user
-messages as episodes, and demonstrates both tool-based memory writes and
-reflection after the run.
+excerpts from the example handbook. The sample's in-memory MCP server lists
+available documents. The sandbox MCP sidecar retrieves relevant excerpts when
+`mcp_server` is enabled. With Agent Memory enabled, the sample adds recalled
+facts to the model context as reference data. At the end of the workload, it
+saves the collected user messages as a single episode and can run reflection
+to extract facts for future sessions. It also demonstrates saving facts through
+a tool during the workload.
 
 Try these prompts with the [robot inspection skills](src/sample_agent/skills).
 
@@ -113,14 +131,20 @@ Try these prompts with the [robot inspection skills](src/sample_agent/skills).
 ```
 
 Both skills use the battery and motor-temperature tools. The race skill loads
-a reference with the race limits. The storage skill loads a checklist and, if
-both measurements pass, runs `storage_available.star` to check for a bay.
+a reference with the race limits. In chat mode, try asking
+`Is my robot ready to be placed in storage?` without naming the robot.
+If the robot's name cannot be determined from the conversation or recalled
+facts, the storage skill asks for it before taking measurements. After both
+measurements pass, it runs `storage_available.star` to check for a bay.
 The sample data gives Bolt passing race measurements and Alice passing storage
-measurements with a bay available. The sample saves its assembled instructions
-to `output/instructions.txt` and writes lifecycle events to
-`.logs/metisa/lifecycle.txt` in the run directory. With `otel_collector` enabled,
-look in `.logs/telemetry` for `traces.jsonl` and `friendly.txt`, a summary of
-model turns, tool calls, and any short reasons the model supplied for those calls.
+measurements with a bay available.
+
+The sample appends lifecycle events for each prompt to
+`.logs/metisa/lifecycle.txt` in the run directory. Assembled instructions can
+be written to `output/instructions.txt` by enabling `_RECORD_INSTRUCTIONS`
+in the sample CLI. With `otel_collector` enabled, look in `.logs/telemetry`
+for `traces.jsonl` and `friendly.txt`, a summary of model turns, tool calls,
+and any short reasons the model supplied for those calls.
 
 ## Use the harness from Python
 
@@ -161,25 +185,46 @@ if __name__ == "__main__":
    sub-agent tool starts a child run and returns its final output to the parent.
    Sub-agents can run their own tools and cannot delegate to further sub-agents.
    A skills directory adds tools for loading skills and their supporting files.
-2. The model receives the instructions, available tools, and conversation. By
-   default each model call receives the run's full conversation history.
+2. The model receives the instructions, available tools, and messages for the
+   current run, including any tool calls and results already produced in it.
+   Pass earlier messages through `conversation_history` for follow-up prompts.
 3. The harness handles tool requests in order, validates arguments, executes
    the tools, validates results against declared output schemas, and sends the
    results to the model on its next turn.
-4. `RunResult` contains the final output and conversation history. Set
+4. `RunResult` contains the final output and messages from that run. Set
    `output_type` on the definition to a Pydantic model for validated structured
    output. The adapter puts the JSON schema in the model instructions, and the
    harness parses and validates the final answer. The default limit is 10 model
    calls. If the last call requests tools, the harness dispatches them before
    raising the turn-limit error.
 
-Add local functions through `tools`. Use type hints and attach a JSON output
+Add local functions through `tools`. The function docstring becomes the tool
+description. Use type hints for the input schema and
+`Annotated[..., Field(description="...")]` to explain expected values,
+units, or what to do when a required value is unknown. Attach a JSON output
 schema with `metisa_common.mcp_helper.with_output_schema`. Open MCP clients in
 the caller and pass them through `mcp_clients`.
 
 Guardrail plugins can inspect, transform, or reject data at run, model, and tool
 boundaries. An optional async `event_handler` receives lifecycle events.
 Supply a `context_builder` to customize the conversation sent to the model.
+Its `build()` method receives both `conversation_history` and the current
+run's `messages`.
+
+### Carry conversation history across runs
+
+The caller owns the chat session and passes prior `RunResult.messages` in
+chronological order. For a second prompt, pass
+`conversation_history=first_result.messages` to `AgentHarness.run()`. For
+later prompts, collect the messages from each completed run in order. The
+default builder includes prior user messages and assistant replies in the
+model request. Skill tool availability is determined by skill loads in the
+current run.
+
+`metisa_harness.context_managers.RecalledMemoryContextBuilder` also adds
+recalled facts to the model-facing context when supplied. It attaches the facts
+to the first user message in the assembled context, while the stored run
+messages retain their original content.
 
 ### Add a harness skill
 
@@ -367,6 +412,15 @@ payload sizes, and response shapes. Streaming, stored responses, and arbitrary
 API fields are not supported. It sanitizes supported request and response text
 and checks it for prompt injection indicators through Prompt Guard. It rejects
 flagged content and returns an error when classification is unavailable.
+
+With `_VERBOSE_LOGGING` enabled in
+[the broker server](src/metisa_llm_broker/server.py), forwarded Chat Completions
+calls are recorded in timestamped files under
+`.runs/<run>/.logs/llm-broker/exchanges/`. Each file contains the request sent
+upstream, including messages and any tool definitions, and the upstream
+response body within the broker's capture limit. Use these files to check what
+the model received and whether it requested a tool. They persist after cleanup
+and can contain conversation text and recalled facts.
 
 The agent memory service stores user-scoped episodes and memories in
 PostgreSQL. The authenticated API can create, retrieve, list, and delete both

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from ._context_manager import FullHistoryContextBuilder
@@ -37,12 +37,14 @@ class RecalledMemoryContextBuilder:
         *,
         agent: AgentDefinition,
         tool_registry: dict[str, RegisteredTool],
+        conversation_history: Sequence[LlmMessage] | None = None,
         messages: list[LlmMessage],
     ) -> ModelContext:
         """Build the context for the next model call."""
         context = self._default_builder.build(
             agent=agent,
             tool_registry=tool_registry,
+            conversation_history=conversation_history,
             messages=messages,
         )
         if not self._records:
@@ -51,7 +53,7 @@ class RecalledMemoryContextBuilder:
         first_message, *history = context.messages
         content = json.dumps(
             {
-                "current_request": first_message.content,
+                "original_user_message": first_message.content,
                 "reference_data": {
                     "source": "agent_memory",
                     "records": self._records,

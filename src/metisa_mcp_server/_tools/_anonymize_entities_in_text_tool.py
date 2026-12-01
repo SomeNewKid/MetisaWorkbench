@@ -16,9 +16,11 @@ from metisa_common.mcp_helper import with_output_schema
 
 @with_output_schema(ENTITY_GUARD_ANONYMIZE_SCHEMA)
 def anonymize_entities_in_text(
-    text: Annotated[str, Field(description="The text to anonymize")],
+    text: Annotated[
+        str, Field(description="The passage whose entities should be anonymized.")
+    ],
 ) -> dict[str, object]:
-    """Return the provided text with entities anonymized."""
+    """Return a copy of the supplied text with detected entities anonymized."""
     _validate_arguments(text)
 
     result = _execute_tool(text)

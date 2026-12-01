@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from textwrap import dedent
 from typing import Annotated
 
 import requests
@@ -29,34 +28,26 @@ def execute_starlark_code(
     starlark_code: Annotated[
         str,
         Field(
-            description=dedent("""
-                The Starlark code to be executed, 
-                which must reside in a main() function with optional parameters.
-                For example:
-                
-                def main():
-                    values = [10, 20, 30]
-                    total = 0
-                    for value in values:
-                        total += value
-                    return total / len(values)
-                """)
+            description=(
+                "Complete Starlark source defining main. "
+                "For example: def main(value):\n    return value"
+            ),
         ),
     ],
     script_parameters: Annotated[
         dict[str, object] | None,
         Field(
-            description=dedent("""
-                The dictionary of parameters for the `main` function.
-                For example:
-                {"value": 10}
-
-                Omit for a no-argument function call.
-                """)
+            description=(
+                "Map main parameter names to values. "
+                'For main(value), pass {"value": 10}. Omit for a no-argument call.'
+            ),
         ),
     ] = None,
 ) -> dict[str, object]:
-    """Return the result of executing the provided Starlark code."""
+    """Run supplied Starlark code in the configured execution service.
+
+    Return the result as a string.
+    """
     _validate_arguments(starlark_code, script_parameters)
 
     result = _execute_tool(starlark_code, script_parameters)

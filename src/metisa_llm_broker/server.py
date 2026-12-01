@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import http.client
 import json
+import logging
 import os
 from collections.abc import Mapping, Set
+from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
@@ -53,6 +56,10 @@ if not isinstance(online_models, list):
 for alias in online_models:
     if not isinstance(alias, str) or not alias:
         raise RuntimeError("Metisa JSON model aliases must be non-empty strings.")
+
+_VERBOSE_LOGGING = True
+_EXCHANGE_LOG_DIR = Path("/broker-exchanges")
+_LOGGER = logging.getLogger("uvicorn.error")
 
 _LOCAL_MODEL_ALIASES = frozenset(local_models)
 _ONLINE_MODEL_ALIASES = frozenset(online_models)
@@ -446,6 +453,10 @@ def _get_downstream_chat_completion_response(
     if authorization_bearer is not None:
         headers["Authorization"] = f"Bearer {authorization_bearer}"
 
+    started_at = datetime.now(UTC) if _VERBOSE_LOGGING else None
+    upstream_status: int | None = None
+    response_body: bytes | None = None
+
     try:
         connection.request(
             "POST",
@@ -455,11 +466,18 @@ def _get_downstream_chat_completion_response(
         )
         response = connection.getresponse()
 
-        if response.status != 200:
-            if response.status in {400, 413, 422, 429, 503}:
+        upstream_status = response.status
+
+        if upstream_status != 200:
+            if started_at is not None:
+                try:
+                    response_body = response.read(_MAX_CHAT_RESPONSE_BYTES + 1)
+                except (OSError, http.client.HTTPException):
+                    _LOGGER.warning("Could not capture upstream HTTP error body")
+
+            if upstream_status in {400, 413, 422, 429, 503}:
                 return _chat_error(
-                    "Model server rejected the request.",
-                    response.status,
+                    "Model server rejected the request.", upstream_status
                 )
             return _chat_error("Model server returned an error.", 502)
 
@@ -573,6 +591,15 @@ def _get_downstream_chat_completion_response(
 
     finally:
         connection.close()
+        if started_at is not None:
+            _write_model_exchange(
+                started_at=started_at,
+                endpoint="/v1/chat/completions",
+                request_body=downstream_body,
+                status=upstream_status,
+                response_body=response_body,
+                response_limit=_MAX_CHAT_RESPONSE_BYTES,
+            )
 
 
 async def _v1_responses(request: Request) -> JSONResponse:
@@ -955,6 +982,43 @@ def _get_secret_value(
 ) -> str:
     secrets = load_secrets()
     return secrets[secret_name]
+
+
+def _write_model_exchange(
+    *,
+    started_at: datetime,
+    endpoint: str,
+    request_body: bytes,
+    status: int | None,
+    response_body: bytes | None,
+    response_limit: int,
+) -> None:
+    timestamp = started_at.strftime("%Y-%m-%dT%H-%M-%S.%fZ")
+    path = _EXCHANGE_LOG_DIR / f"{timestamp}-{uuid4().hex}.txt"
+
+    try:
+        with path.open("x", encoding="utf-8") as log:
+            status_message = status if status is not None else "unavailable"
+
+            log.write(f"POST {endpoint}\n\nREQUEST\n")
+            request_payload = json.loads(request_body)
+            formatted_request = json.dumps(
+                request_payload, indent=2, ensure_ascii=False
+            )
+            log.write(formatted_request)
+
+            log.write(f"\n\nRESPONSE (HTTP {status_message})\n")
+
+            if response_body is None:
+                log.write("[No response body captured]\n")
+            else:
+                captured = response_body[:response_limit]
+                log.write(captured.decode("utf-8", errors="backslashreplace"))
+                log.write("\n")
+                if len(response_body) > response_limit:
+                    log.write(f"[Truncated at {response_limit} bytes]\n")
+    except OSError:
+        _LOGGER.exception("Could not write broker exchange log %s", path)
 
 
 _llm_broker_app = Starlette(

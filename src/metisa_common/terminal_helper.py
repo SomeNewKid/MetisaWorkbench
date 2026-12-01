@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import string
 import sys
 import threading
 import time
@@ -129,9 +130,17 @@ def terminal_status(
 
 def read_user_input(
     prompt: str,
+    allowed_safe_terms: set[str] | None = None,
 ) -> str:
     """Read user input and screen it for malicious or unsafe content."""
     user_input = input(prompt)
+    first_word = _get_single_word_prompt(user_input)
+    if (
+        first_word is not None
+        and first_word.strip()
+        and _word_in_allowed_safe_terms(first_word, allowed_safe_terms)
+    ):
+        return first_word
     return screen_user_input(user_input)
 
 
@@ -187,6 +196,33 @@ def strip_terminal_controls(
     value = _TERMINAL_SEQUENCES.sub("", value)
     value = _TERMINAL_CONTROLS.sub("", value)
     return value
+
+
+def _get_single_word_prompt(
+    prompt: str,
+) -> str | None:
+    if len(prompt) < 20:
+        words = prompt.strip().split()
+        if len(words) == 1:
+            return words[0].lower().rstrip(string.punctuation)
+    return None
+
+
+def _word_in_allowed_safe_terms(
+    first_word: str | None,
+    allowed_safe_terms: set[str] | None,
+) -> bool:
+    if first_word is None:
+        return False
+    if allowed_safe_terms is None:
+        return False
+    for term in allowed_safe_terms:
+        normalized_term = term.lower().strip()
+        if len(normalized_term.split()) > 1:
+            raise ValueError("Allowed safe terms must be single words.")
+        if first_word == normalized_term:
+            return True
+    return False
 
 
 def _get_spinner_frames(stream: TextIO) -> tuple[str, ...]:

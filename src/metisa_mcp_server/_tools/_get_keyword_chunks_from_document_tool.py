@@ -27,17 +27,29 @@ _TOOL_RESULT_SCHEMA = {
 
 @with_output_schema(_TOOL_RESULT_SCHEMA)
 def get_keyword_chunks_from_document(
-    filename: Annotated[str, Field(description="The filename of the document.")],
-    query: Annotated[str, Field(description="The search query.")],
+    filename: Annotated[
+        str,
+        Field(
+            description=(
+                "The exact document name or relative path from the document list, "
+                "including its extension. Use forward slashes for subdirectories."
+            ),
+        ),
+    ],
+    query: Annotated[
+        str, Field(description="The words to search for in the document.")
+    ],
     all_words: Annotated[
         bool,
         Field(
-            description="A flag whether to match on all words. "
-            "If false, matches on any words."
+            description="True matches all query words in a chunk. False matches any."
         ),
     ],
 ) -> dict[str, object]:
-    """Return the chunks from the specified file."""
+    """Find excerpts in one document containing specific search terms.
+
+    Use for names, identifiers, and distinctive wording.
+    """
     _validate_arguments(filename, query)
 
     result = _execute_tool(filename, query, all_words)

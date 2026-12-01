@@ -24,9 +24,17 @@ _TOOL_RESULT_SCHEMA = {
 
 @with_output_schema(_TOOL_RESULT_SCHEMA)
 def retrieve_content_from_document(
-    filename: Annotated[str, Field(description="The filename of the document.")],
+    filename: Annotated[
+        str,
+        Field(
+            description=(
+                "The exact document name or relative path from the document list, "
+                "including its extension. Use forward slashes for subdirectories."
+            ),
+        ),
+    ],
 ) -> dict[str, object]:
-    """Return the data from the specified filename."""
+    """Retrieve a whole document from the document store as text."""
     _validate_arguments(filename)
 
     result = _execute_tool(filename)

@@ -27,10 +27,29 @@ _TOOL_RESULT_SCHEMA = {
 
 @with_output_schema(_TOOL_RESULT_SCHEMA)
 def get_semantic_chunks_from_document(
-    filename: Annotated[str, Field(description="The filename of the document.")],
-    prompt: Annotated[str, Field(description="The user's prompt.")],
+    filename: Annotated[
+        str,
+        Field(
+            description=(
+                "The exact document name or relative path from the document list, "
+                "including its extension. Use forward slashes for subdirectories."
+            ),
+        ),
+    ],
+    prompt: Annotated[
+        str,
+        Field(
+            description=(
+                "A focused question about what to find in this document. "
+                "Resolve references such as 'it' before passing the question."
+            ),
+        ),
+    ],
 ) -> dict[str, object]:
-    """Return the chunks from the specified file."""
+    """Find excerpts in one document relevant to a natural-language question.
+
+    Use for questions about meaning, policy, or procedure.
+    """
     _validate_arguments(filename, prompt)
 
     result = _execute_tool(filename, prompt)

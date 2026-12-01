@@ -21,9 +21,14 @@ _TOOL_RESULT_SCHEMA = {
 
 @with_output_schema(_TOOL_RESULT_SCHEMA)
 def test_greeting_3(
-    name: Annotated[str, Field(description="The name of the user")],
+    name: Annotated[
+        str,
+        Field(
+            min_length=1, description="The nonempty name to include in the greeting."
+        ),
+    ],
 ) -> dict[str, object]:
-    """Return a test response."""
+    """Return a personalized greeting for an MCP argument test requiring a name."""
     _validate_arguments(name)
 
     result = _execute_tool(name)

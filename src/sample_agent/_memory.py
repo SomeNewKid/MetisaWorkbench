@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+from typing import Annotated
 
 import requests
+from pydantic import Field
 
 from metisa_common.mcp_helper import with_output_schema
 from metisa_common.secrets_helper import load_secrets
@@ -144,10 +146,24 @@ def save_episode(
 
 @with_output_schema(_SAVE_MEMORY_RESULT_SCHEMA)
 def save_memory(
-    key: str,
-    value: str,
+    key: Annotated[
+        str,
+        Field(
+            min_length=1,
+            description="A short, stable snake_case label, such as robot_name.",
+        ),
+    ],
+    value: Annotated[
+        str,
+        Field(
+            min_length=1, description="The fact itself, such as Alice for robot_name."
+        ),
+    ],
 ) -> dict[str, object]:
-    """Save a single fact about the user."""
+    """Store one established fact or lasting preference for future sessions.
+
+    Return the identifier of the saved memory.
+    """
     if not key:
         raise ValueError("Key is required.")
     if not value:
