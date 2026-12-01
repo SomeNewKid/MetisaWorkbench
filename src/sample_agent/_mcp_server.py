@@ -7,8 +7,8 @@ from mcp.server import MCPServer
 from ._mcp_tools._get_list_of_available_documents_tool import (
     get_list_of_available_documents,
 )
-from ._mcp_tools._get_semantic_chunks_from_document_tool import (
-    get_semantic_chunks_from_document,
+from ._mcp_tools._get_location_of_robot_charging_station import (
+    get_location_of_robot_charging_station,
 )
 
 
@@ -20,7 +20,7 @@ def get_mcp_server() -> MCPServer:
         structured_output=True,
     )
     mcp_server.add_tool(
-        get_semantic_chunks_from_document,
+        get_location_of_robot_charging_station,
         structured_output=True,
     )
     return mcp_server

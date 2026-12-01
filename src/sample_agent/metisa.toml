@@ -2,7 +2,7 @@ agent_name = "sample_agent"
 capabilities = [
     "network",
     "internet",
-    # "interactive",
+    "interactive",
     # "localnet",
     "mcp_server",
     "prompt_guard",
@@ -11,10 +11,10 @@ capabilities = [
     "code_execution",
     # "llm_server",
     "llm_broker",
-    # "docling",
-    # "documents",
-    # "qdrant",
-    # "embeddings",
+    "docling",
+    "documents",
+    "qdrant",
+    "embeddings",
     "otel_collector",
     "postgres",
     "agent_memory",
@@ -78,8 +78,8 @@ tools = [
     # "anonymize_entities_in_text",
     # "convert_document_to_markdown",
     # "retrieve_content_from_document",
-    # "get_semantic_chunks_from_document",
-    # "get_keyword_chunks_from_document",
+    "get_semantic_chunks_from_document",
+    "get_keyword_chunks_from_document",
 ]
 resources = []
 

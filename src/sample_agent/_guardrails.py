@@ -129,7 +129,7 @@ async def _append_warning_for_agent_output(
     if not isinstance(result, str):
         return result
 
-    result += " (AI agents can make mistakes.)"
+    result += "\n(AI agents can make mistakes.)"
     return result
 
 

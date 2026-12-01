@@ -166,7 +166,7 @@ async def _run_agent(
         prompt_count += 1
         if prompt_count > 3:
             raise RuntimeError("Too many empty prompts entered.")
-        prompt = await asyncio.to_thread(read_user_input, "Enter prompt: ")
+        prompt = await asyncio.to_thread(read_user_input, "You: ")
 
     models = [
         "gpt-4o",  # online frontier model
@@ -454,10 +454,16 @@ async def _create_memories_from_episode(
         It is not a requirement to find facts if the messages do not contain any facts
         which may be helpful in future interactions with the user.
 
-        Please refer a string dictionary.  The dictionary key is a snake_case 
-        description of the fact, such as user_name, user_job, pet_name, robot_name.
-        The dictionary value is 
-    """)
+        Return a single JSON object with one field named "facts". Its value must be
+        an array of zero to five objects. Each object must have two string fields:
+        "key", a snake_case label such as "user_name", "user_job", "pet_name", or
+        "robot_name", and "value", the fact to remember.
+
+        For example, if the user says their name is Tom, return:
+        {"facts": [{"key": "user_name", "value": "Tom"}]}
+
+        If there are no facts worth remembering, return exactly {"facts": []}.
+        """)
     memory_agent = AgentDefinition(
         "memory_agent",
         description="",  # only needed for agent as a tool
@@ -487,8 +493,12 @@ async def _create_memories_from_episode(
     )
     if not isinstance(result.final_output, _FactsList):
         raise ValueError("Unexpected result format.")
+    fact_count = 0
     for fact in result.final_output.facts:
+        fact_count += 1
         await asyncio.to_thread(save_memory, fact.key, fact.value)
+    s = "" if fact_count == 0 else "s"
+    print(f"• Saved {fact_count} fact{s}.")
 
 
 class _Fact(BaseModel):
