@@ -1,1 +1,1 @@
-"""Sample Agent CLI package."""
+"""Test Agent CLI package."""

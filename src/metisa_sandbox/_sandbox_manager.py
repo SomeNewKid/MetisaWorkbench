@@ -148,6 +148,8 @@ def run_metisa_container_workload_in_sandbox(
     workload_module: str,
     workload_args: tuple[str, ...],
     user_sid: str,
+    *,
+    workload_directory: Path | None = None,
 ) -> int:
     """Run the specified workload in a Docker sandbox."""
     sandbox_requirements = SandboxRequirements(specification)
@@ -427,6 +429,7 @@ def run_metisa_container_workload_in_sandbox(
             metisa_workload_container,
             user_sid,
             workload_tokens,
+            workload_directory=workload_directory,
         )
 
         workload_container_name = metisa_workload_container.instance_name
@@ -660,6 +663,8 @@ def _create_metisa_workload_container(
     metisa_workload_container: SandboxContainer,
     user_sid: str,
     workload_tokens: dict[str, str],
+    *,
+    workload_directory: Path | None = None,
 ) -> None:
     with terminal_status(
         running="Creating Metisa Workload container.",
@@ -677,6 +682,7 @@ def _create_metisa_workload_container(
         metisa_settings["image_reference"] = image_reference
         metisa_settings["workload_module"] = workload_module
         metisa_settings["workload_args"] = workload_args
+        metisa_settings["workload_directory"] = workload_directory
         metisa_settings["use_squid_proxy"] = use_squid_proxy
         metisa_settings["is_network_required"] = (
             sandbox_requirements.is_workload_network_required

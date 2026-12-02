@@ -73,6 +73,10 @@ def create_metisa_workload_container(
         if not isinstance(arg, str):
             raise RuntimeError("Metisa Workload workload arguments must be strings.")
 
+    workload_directory = creation_settings.get("workload_directory", None)
+    if workload_directory is not None and not isinstance(workload_directory, Path):
+        raise RuntimeError("Metisa Workload directory must be a Path.")
+
     is_network_required = creation_settings.get("is_network_required", None)
     if is_network_required is None:
         raise RuntimeError("Metisa Workload requires a network-required flag.")
@@ -92,6 +96,7 @@ def create_metisa_workload_container(
     staged_source_path = create_staged_source_directory(
         sandbox_context,
         workload_module,
+        workload_directory=workload_directory,
         uses_metisa_harness=uses_metisa_harness,
     )
 

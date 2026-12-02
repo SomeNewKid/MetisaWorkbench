@@ -20,11 +20,15 @@ def create_staged_source_directory(
     workload_module: str,
     *,
     uses_metisa_harness: bool = False,
+    workload_directory: Path | None = None,
 ) -> Path:
     """Create a staged source directory for the sandbox context."""
     local_source_path = Path.cwd() / "src"
     staged_source_path = sandbox_context.host_run_path / "metisa_source"
     staged_source_path.mkdir(parents=True, exist_ok=False)
+
+    if workload_directory is None:
+        workload_directory = local_source_path / workload_module
 
     copy_directories_into_staged(
         local_source_path,
@@ -34,6 +38,13 @@ def create_staged_source_directory(
             _COMMON_MODULE_NAME,
             _RUNNER_MODULE_NAME,
             _PROBES_MODULE_NAME,
+        ],
+    )
+
+    copy_directories_into_staged(
+        workload_directory.parent,
+        staged_source_path,
+        [
             workload_module,
         ],
         workload_module=workload_module,

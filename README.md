@@ -63,8 +63,9 @@ That script currently contains a developer-specific absolute Python path. Use
 the manual commands above on another machine, or adjust the script's
 `$HostPython` value for your installation.
 
-Keep the checkout available and run the examples from the repository root.
-Sandbox provisioning reads source files and Dockerfiles from the checkout.
+Keep the checkout available and launch the sandbox from the Workbench
+repository root, including when running an external workload. Sandbox
+provisioning reads its runtime source and Dockerfiles from this checkout.
 
 ## Run the harness sample
 
@@ -252,7 +253,9 @@ tool `execute_starlark_code`. To use skill scripts, enable `mcp_server` and
 
 ## Run a sandbox workload
 
-Pass the name of a workload package located under `src`.
+From the Workbench repository root, pass the name of a workload package under
+`src`, or use [`--workload-dir`](#run-a-workload-from-another-repository) to
+select a package by path.
 
 ```powershell
 .\.venv\Scripts\python.exe -m metisa_sandbox test_agent
@@ -273,6 +276,52 @@ Images are built when the required image reference does not already exist.
 
 The CLI returns the workload's exit status, or a nonzero status when setup or
 the pre-workload security probes fail.
+
+### Run a workload from another repository
+
+Keep the workload in its own checkout and point `--workload-dir` at the Python
+package directory. For example, an external repository at
+`C:\Git\hello-agent` can use the `src/hello_agent/` layout in
+[the minimal workload example](#create-a-minimal-workload).
+
+Run this command from the Workbench repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m metisa_sandbox --workload-dir "C:\Git\hello-agent\src\hello_agent"
+```
+
+The package directory must directly contain regular files named
+`__init__.py`, `__main__.py`, and `metisa.toml`. Its basename must be a valid
+Python package name and must differ from the reserved runtime package names
+`metisa_common`, `metisa_harness`, `metisa_landlock`, `metisa_probes`, and
+`metisa_runner`. The sandbox derives the module name from that basename and
+forwards all arguments after the directory to the workload.
+
+Metisa stages the package from the external checkout and mounts the staged
+source read-only in the container. It stages `metisa_common` from the current
+Workbench checkout, and it also stages `metisa_harness` when the workload
+declares that capability. Declare third-party Python dependencies in the
+workload's `metisa.toml` so the image build installs them. An external package
+can launch without being installed in the Workbench virtual environment.
+
+Use an absolute path for host resources kept in the external checkout, such
+as `[documents].local_directory`. Relative paths for that setting resolve from
+the Workbench launch directory. Run output and logs are also written under
+Workbench's `.runs/`.
+
+For local development, Pyright and VS Code's Pylance can resolve imports from
+the live Workbench checkout through `extraPaths`. Add the same source paths
+to pytest's `pythonpath` if local tests import the workload. For the sibling
+checkout layout above, these settings go in the external repository's
+`pyproject.toml`.
+
+```toml
+[tool.pyright]
+extraPaths = ["src", "../MetisaWorkbench/src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "../MetisaWorkbench/src"]
+```
 
 ### Create a minimal workload
 
@@ -312,7 +361,10 @@ output_file.write_text("Hello from Metisa Sandbox!\n", encoding="utf-8")
 print("Wrote greeting.txt")
 ```
 
-Run the workload from the repository root.
+For a package under Workbench's `src`, run it from the Workbench repository
+root by module name. For a package in a separate checkout, use
+[`--workload-dir`](#run-a-workload-from-another-repository) from the same
+launch directory.
 
 ```powershell
 .\.venv\Scripts\python.exe -m metisa_sandbox hello_agent
@@ -331,7 +383,7 @@ rules are implemented in [`metisa_common`](src/metisa_common).
 
 | Field | Purpose |
 | --- | --- |
-| `agent_name` | Required, nonempty workload name. The CLI argument selects the package to execute. |
+| `agent_name` | Required, nonempty workload name in the specification. The launcher selects the package using the module argument or the basename of `--workload-dir`. |
 | `capabilities` | Array of capabilities requested by the workload. |
 | `dependencies` | Python package requirements installed into the workload image. |
 | `environs` | Environment declarations in `NAME=value` form. |
@@ -480,15 +532,17 @@ checks `/hello` for readiness.
 [`test_agent`](src/test_agent) exercises the sandbox services, including
 network access, database queries, text guards, model requests, documents,
 retrieval, interactive input, agent memory, secrets, tracing, and remote browser
-automation. The checked-in configuration enables the internal network, MCP
-with Prompt Guard and Entity Guard, telemetry, PostgreSQL, and Agent Memory.
-If you enable Playwright Chromium, its exercise saves `chromium.png` in the run
-output directory. The interactive exercise writes `answer.txt` there when enabled.
+automation. The checked-in configuration enables internet and local network
+access, MCP, text guards, model serving and brokering, document processing and
+retrieval, telemetry, PostgreSQL, Agent Memory, Playwright Chromium, and the
+HTTP Server. A successful Chromium exercise saves `chromium.png` in the run
+output directory. Interactivity is disabled by default. The interactive
+exercise writes `answer.txt` there when enabled.
 
 1. Review [its TOML file](src/test_agent/metisa.toml), especially the enabled
    capabilities, local paths, allowed destinations, and credentials.
-2. Set `local_models_directory` to your model directory. If you enable
-   `llm_server`, provide the GGUF files under
+2. Set `local_models_directory` to your model directory. For the enabled
+   `llm_server` capability, provide the GGUF files under
    `<directory>/<repo>/<revision>/<filename>`, matching `[llm_server].models`.
 3. Provide Prompt Guard model directories beneath the same model directory:
 
@@ -511,13 +565,13 @@ output directory. The interactive exercise writes `answer.txt` there when enable
    password that initialized the volume when reusing it. Set
    `SANDBOX_TESTER_MARIADB_CREDENTIALS` in `username,password` format or remove
    the database tool and its secret reference from `[mcp_server]`. Set
-   `OPENAI_API_KEY` if you enable the configured LLM broker.
-5. If you enable the MariaDB exercise via `localnet`, provide the backend
-   configured through HAProxy. The test configuration routes port 3306 to
-   `host.docker.internal`.
-6. If you enable the document, Docling, or embeddings exercises, populate the
-   configured document directory, currently `.docs`, with the files referenced
-   by [the test suite](src/test_agent/test_suite).
+   `OPENAI_API_KEY` for the configured LLM broker.
+5. For the MariaDB exercise, provide the backend configured through HAProxy.
+   The test configuration routes port 3306 to `host.docker.internal`.
+6. Populate the configured document directory, currently `.docs`, with the
+   files referenced by [the test suite](src/test_agent/test_suite).
+7. [Publish the HTTP Server application](#http-server) before running the
+   checked-in configuration.
 
 Launch the test agent from the repository root.
 
@@ -696,7 +750,7 @@ configuration explicit so the implementation remains useful for learning.
 | Sample reports a missing `METISA_RUN_ID` or `METISA_USER_SID` | Launch `sample_agent` through `metisa_sandbox` so the sandbox supplies both values. |
 | A harness sample model fails to run | Check the alias in `[llm_broker]` and inspect the broker logs. For `gpt-4o`, verify the host's `OPENAI_API_KEY` and the Squid allowlist. For a configured local alias, verify the GGUF path and inspect the model sidecar logs. |
 | Docker command unavailable or Engine unreachable | Check `docker info`, Docker Desktop installation, Linux container mode, and `PATH`. |
-| Workload package or specification not found | Run from the repository root with the project's virtual environment; check `src/<package>/metisa.toml`. |
+| Workload package or specification not found | Launch from the Workbench root with its virtual environment. For a built-in workload, check `src/<package>/metisa.toml`. For an external workload, pass `--workload-dir` first and check that the supplied package directory directly contains `metisa.toml`, `__init__.py`, and `__main__.py`. |
 | Invalid specification | Check capability prerequisites, table names, dependency syntax, and environment declarations. |
 | Missing host variable | Set the variable referenced by `${host:NAME}` in the launching session. |
 | Model file or directory not found | Check `local_models_directory`, exact revisions, filenames, and the fixed Prompt Guard paths. |

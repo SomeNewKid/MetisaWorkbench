@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from metisa_common.specification_helper import (
     get_image_tag,
@@ -35,6 +36,7 @@ from ._utilities._identity_helper import (
 )
 from ._utilities._terminal_helper import (
     get_user_approval,
+    parse_workload_args,
     print_error,
     print_info,
     print_warning,
@@ -49,15 +51,19 @@ def main(
 ) -> int:
     """Run the command-line interface."""
     args = sys.argv[1:] if argv is None else argv
-    workload_module = args[0] if args else ""
-    workload_args = tuple(args[1:])
 
-    if not workload_module:
-        example = "sample_agent"
-        raise SystemExit(f"Usage: python -m metisa_sandbox {example}")
-
-    specification_path = get_workload_specification_path(workload_module)
     try:
+        workload_module, workload_directory, workload_args = parse_workload_args(args)
+    except (OSError, RuntimeError, ValueError) as error:
+        print_error(str(error))
+        return 1
+
+    try:
+        if workload_directory is None:
+            specification_path = get_workload_specification_path(workload_module)
+        else:
+            specification_path = workload_directory / "metisa.toml"
+
         specification = load_specification(specification_path)
     except Exception as error:
         print_error(f"Failed to load specification: {error}")
@@ -82,6 +88,7 @@ def main(
             workload_module,
             workload_args,
             launching_user_sid,
+            workload_directory=workload_directory,
         )
         if docker_workload_exitcode != 0:
             return docker_workload_exitcode
@@ -132,6 +139,8 @@ def _run_metisa_container_workload(
     workload_module: str,
     workload_args: tuple[str, ...],
     launching_user_sid: str,
+    *,
+    workload_directory: Path | None = None,
 ) -> int:
     return_code = run_metisa_container_workload_in_sandbox(
         specification,
@@ -139,6 +148,7 @@ def _run_metisa_container_workload(
         workload_module,
         workload_args,
         launching_user_sid,
+        workload_directory=workload_directory,
     )
     if return_code == 0:
         print_info(SUCCESS_INDICATOR + " Completed agent workload.")
