@@ -58,6 +58,9 @@ from ._utilities._identity_helper import (
 from ._utilities._trace_helper import (
     write_friendly_trace,
 )
+from ._utilities._usage_helper import (
+    write_usage_cost,
+)
 from ._utilities._workspace_helper import (
     clean_up_secrets_files,
     clean_up_staged_sources,
@@ -469,6 +472,7 @@ def run_metisa_container_workload_in_sandbox(
         if sandbox_context is not None:
             try:
                 cleanup_errors: list[str] = []
+                total_cost: float | None = None
 
                 stop_and_remove_containers(
                     sandbox_context,
@@ -484,6 +488,17 @@ def run_metisa_container_workload_in_sandbox(
                         f"Could not write telemetry/friendly.txt: {error}"
                     )
 
+                if sandbox_requirements.is_llm_broker_required:
+                    llm_broker_directory = (
+                        sandbox_context.host_logs_path / "llm-broker" / "usages"
+                    )
+                    try:
+                        total_cost = write_usage_cost(llm_broker_directory)
+                    except Exception as error:
+                        cleanup_errors.append(
+                            f"Could not write llm-broker/total.txt: {error}"
+                        )
+
                 remove_sandbox_networks(
                     all_networks,
                     cleanup_errors,
@@ -491,6 +506,9 @@ def run_metisa_container_workload_in_sandbox(
 
                 for cleanup_error in cleanup_errors:
                     print(f"{FAILURE_INDICATOR} {cleanup_error}", file=sys.stderr)
+
+                if total_cost is not None:
+                    print(f"✔ Estimated cost: ${total_cost:.4f}", flush=True)
 
             finally:
                 clean_up_run_directory(

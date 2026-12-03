@@ -10,7 +10,9 @@ _Span = dict[str, Any]
 _SpanKey = tuple[str, str]
 
 
-def write_friendly_trace(telemetry_directory: Path) -> None:
+def write_friendly_trace(
+    telemetry_directory: Path,
+) -> None:
     """Write friendly.txt beside the traces.json file when it exists."""
     trace_path = telemetry_directory / "traces.jsonl"
     try:

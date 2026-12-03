@@ -28,6 +28,13 @@ from metisa_common.utilities.type_models import (
 from ._authentication import (
     RunTokenMiddleware,
 )
+from ._models import (
+    CallUsage,
+)
+from ._utilities import (
+    get_chat_completions_call_usage,
+    get_responses_call_usage,
+)
 
 root_directory = Path(__file__).parent
 metisa_json_file = root_directory.with_name("metisa.json")
@@ -59,6 +66,7 @@ for alias in online_models:
 
 _VERBOSE_LOGGING = True
 _EXCHANGE_LOG_DIR = Path("/broker-exchanges")
+_USAGES_LOG_DIR = Path("/broker-usages")
 _LOGGER = logging.getLogger("uvicorn.error")
 
 _LOCAL_MODEL_ALIASES = frozenset(local_models)
@@ -456,6 +464,7 @@ def _get_downstream_chat_completion_response(
     started_at = datetime.now(UTC) if _VERBOSE_LOGGING else None
     upstream_status: int | None = None
     response_body: bytes | None = None
+    call_usage = None
 
     try:
         connection.request(
@@ -491,6 +500,11 @@ def _get_downstream_chat_completion_response(
 
         if payload.get("object") != "chat.completion":
             return _chat_error("Unexpected model response type.", 502)
+
+        try:
+            call_usage = get_chat_completions_call_usage(payload)
+        except ValueError:
+            _LOGGER.warning("Could not record call usage.")
 
         choices = payload.get("choices")
         if not isinstance(choices, list) or not choices:
@@ -600,6 +614,8 @@ def _get_downstream_chat_completion_response(
                 response_body=response_body,
                 response_limit=_MAX_CHAT_RESPONSE_BYTES,
             )
+        if call_usage is not None:
+            _write_call_usage(call_usage=call_usage)
 
 
 async def _v1_responses(request: Request) -> JSONResponse:
@@ -725,6 +741,8 @@ def _get_downstream_responses_response(
     if authorization_bearer is not None:
         headers["Authorization"] = f"Bearer {authorization_bearer}"
 
+    call_usage = None
+
     try:
         connection.request(
             "POST",
@@ -752,6 +770,11 @@ def _get_downstream_responses_response(
 
         if payload.get("object") != "response":
             return _chat_error("Unexpected model response type.", 502)
+
+        try:
+            call_usage = get_responses_call_usage(payload)
+        except ValueError:
+            _LOGGER.warning("Could not record call usage.")
 
         if not isinstance(payload.get("output"), list):
             return _chat_error("Model response has no output array.", 502)
@@ -848,6 +871,8 @@ def _get_downstream_responses_response(
 
     finally:
         connection.close()
+        if call_usage is not None:
+            _write_call_usage(call_usage=call_usage)
 
 
 def _validate_response_input(
@@ -1019,6 +1044,32 @@ def _write_model_exchange(
                     log.write(f"[Truncated at {response_limit} bytes]\n")
     except OSError:
         _LOGGER.exception("Could not write broker exchange log %s", path)
+
+
+def _write_call_usage(
+    *,
+    call_usage: CallUsage,
+) -> None:
+    identifier = call_usage.exchange_id
+    if not identifier.strip():
+        identifier = call_usage.timestamp.strftime("%Y-%m-%dT%H-%M-%S.%fZ")
+    path = _USAGES_LOG_DIR / f"{identifier}.json"
+
+    try:
+        cached_tokens = call_usage.cached_tokens if call_usage.cached_tokens else 0
+        payload = {
+            "exchange_id": call_usage.exchange_id,
+            "model_name": call_usage.model_name,
+            "input_tokens": call_usage.input_tokens,
+            "cached_tokens": cached_tokens,
+            "output_tokens": call_usage.output_tokens,
+            "timestamp": str(call_usage.timestamp),
+        }
+        serialized = json.dumps(payload, default=str, indent=2)
+        with path.open("x", encoding="utf-8") as log:
+            log.write(serialized)
+    except OSError:
+        _LOGGER.exception("Could not write call usage log %s", path)
 
 
 _llm_broker_app = Starlette(

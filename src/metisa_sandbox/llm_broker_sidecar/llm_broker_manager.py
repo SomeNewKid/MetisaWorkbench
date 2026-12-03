@@ -87,6 +87,9 @@ def create_llm_broker_container(
     exchange_log_path = sandbox_context.host_logs_path / "llm-broker" / "exchanges"
     exchange_log_path.mkdir(parents=True, exist_ok=True)
 
+    usages_log_path = sandbox_context.host_logs_path / "llm-broker" / "usages"
+    usages_log_path.mkdir(parents=True, exist_ok=True)
+
     public_key_path = staged_source_path / "metisa-public-key.pem"
     public_key_path.write_bytes(public_key_pem)
 
@@ -122,6 +125,14 @@ def create_llm_broker_container(
         [
             "--mount",
             f"type=bind,source={exchange_log_path},target=/broker-exchanges",
+        ]
+    )
+
+    # Mount the usages log directory.
+    arguments.extend(
+        [
+            "--mount",
+            f"type=bind,source={usages_log_path},target=/broker-usages",
         ]
     )
 
