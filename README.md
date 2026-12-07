@@ -88,6 +88,12 @@ launching the workload from the repository root.
    the database tool and its secret reference if you are only running the
    examples below. To exercise the database tool, supply the credentials,
    enable `localnet`, and provide a reachable MariaDB backend.
+5. Create the directory configured in `[documents].local_directory` (`.docs`
+   by default). To try the handbook example, put `Employee handbook.pdf` in
+   that directory using the filename advertised by the sample.
+6. To use `read_content_from_url`, enable `jina_reader` and configure the
+   [Squid allowlist for Jina Reader](#jina-reader). The sample lists the tool,
+   but leaves the sidecar disabled by default.
 
 ```powershell
 $env:METISA_PROBE_2 = "Retrieved from host's environment variables"
@@ -115,10 +121,10 @@ spent waiting for input. The sandbox supplies `METISA_RUN_ID` and
 `Issue a refund for $75.40.` requires interactive approval in either mode.
 
 Try `Look up product code "chair".` to exercise the product tool and its
-guardrails, or `How many company values do we have?` to query example handbook
-excerpts from the example handbook. The sample's in-memory MCP server lists
-available documents. The sandbox MCP sidecar retrieves relevant excerpts when
-`mcp_server` is enabled. With Agent Memory enabled, the sample adds recalled
+guardrails, or `How many company values do we have?` to search the handbook.
+The sample's in-memory MCP server lists available documents and provides robot
+charging station lookups. The sandbox MCP sidecar performs the handbook's
+semantic search. With Agent Memory enabled, the sample adds recalled
 facts to the model context as reference data. At the end of the workload, it
 saves the collected user messages as a single episode and can run reflection
 to extract facts for future sessions. It also demonstrates saving facts through
@@ -195,9 +201,10 @@ if __name__ == "__main__":
 4. `RunResult` contains the final output and messages from that run. Set
    `output_type` on the definition to a Pydantic model for validated structured
    output. The adapter puts the JSON schema in the model instructions, and the
-   harness parses and validates the final answer. The default limit is 10 model
-   calls. If the last call requests tools, the harness dispatches them before
-   raising the turn-limit error.
+   harness parses and validates the final answer. `AgentHarness.run()` accepts
+   `max_turns` to set the model-call limit for that run. The default is 10. If
+   the last call requests tools, the harness dispatches them before raising the
+   turn-limit error.
 
 Add local functions through `tools`. The function docstring becomes the tool
 description. Use type hints for the input schema and
@@ -236,8 +243,8 @@ to supporting files by paths relative to the skill directory. The sample uses
 `references/` for documents and `scripts/` for scripts.
 
 The harness uses **progressive disclosure**. The model receives skill names
-and descriptions in its instructions and loads the full procedure and
-supporting files as needed.
+and descriptions in its instructions. After the model loads a skill in the
+current run, the supporting document and script tools become available.
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
@@ -275,7 +282,8 @@ If Docker Engine is unavailable, the application offers to start Docker Desktop.
 Images are built when the required image reference does not already exist.
 
 The CLI returns the workload's exit status, or a nonzero status when setup or
-the pre-workload security probes fail.
+the pre-workload security probes fail or the sandbox detects a workload limit
+violation.
 
 ### Run a workload from another repository
 
@@ -389,6 +397,7 @@ rules are implemented in [`metisa_common`](src/metisa_common).
 | `environs` | Environment declarations in `NAME=value` form. |
 | `secrets` | Secret declarations in `NAME=value` form, provisioned separately from environment variables. |
 | `settings` | Application settings in `name=value` form, including `local_models_directory`. |
+| `limits` | Optional table for workload time, output, and harness turn limits. |
 
 Dependency declarations currently accept package names with `==`, `>=`, or `~=`
 and numeric versions, such as `requests==2.34.2`. They do not support every form
@@ -404,6 +413,22 @@ secrets = ["SERVICE_TOKEN=${host:SERVICE_TOKEN}"]
 Set the referenced variables in the PowerShell session used to launch the
 sandbox. The application does not automatically load a `.env` file. Use host
 references for credentials rather than committing credential values in TOML.
+
+### Workload limits
+
+Set any of these positive integer fields in `[limits]`. Omitted fields use
+their defaults.
+
+| Field | Default | Maximum | What it limits |
+| --- | ---: | ---: | --- |
+| `timeout_minutes` | 20 | 120 | Time spent waiting for the workload, including interactive input. |
+| `max_output_mib` | 10 | 100 | Combined size of regular files in the retained `output/` directory. |
+| `max_output_entries` | 100 | 1,000 | Number of entries in `output/`, including nested files and directories. |
+| `max_turns` | 10 | 200 | Model calls per harness run when the workload passes the value to `AgentHarness.run()`. |
+
+The host checks the time and output limits while waiting for the workload. It
+stops the run and cleans up if a limit is exceeded. The sample agent passes
+`max_turns` to its main chat agent for each prompt.
 
 ### Capabilities and services
 
@@ -464,6 +489,10 @@ payload sizes, and response shapes. Streaming, stored responses, and arbitrary
 API fields are not supported. It sanitizes supported request and response text
 and checks it for prompt injection indicators through Prompt Guard. It rejects
 flagged content and returns an error when classification is unavailable.
+The broker requires a [run-scoped bearer token](#security-model) for model
+requests. The default harness client reads the token automatically. Workloads
+that call the broker directly can use `open_llm_broker()` or
+`request_llm_broker()` from `metisa_common.clients.llm_client`.
 
 With `_VERBOSE_LOGGING` enabled in
 [the broker server](src/metisa_llm_broker/server.py), forwarded Chat Completions
@@ -480,6 +509,19 @@ record types and replace memories. Embeddings are optional. Ordinary reads
 hide expired records and memories whose validity has ended. The diagnostic
 `GET /snapshot` route returns up to 20 recent rows per table as plain-text
 Markdown, including historical and expired rows still stored in the database.
+
+### Jina Reader
+
+Enable `jina_reader`, `internet`, and `mcp_server` and add
+`read_content_from_url` to `[mcp_server].tools`. When Jina Reader starts, its
+health check renders `https://example.com/` in a browser. Include `.example.com`
+in `[squid_proxy].allowed_domains` for that check, along with the domains you
+want the reader to access. The MCP tool uses the sidecar to return page text.
+
+For structured weather data, `get_bom_station_observation` is an optional MCP
+tool that fetches the latest station observation directly from the Australian
+Bureau of Meteorology. Add the tool to `[mcp_server].tools`, enable `internet`,
+and allow `.bom.gov.au` in the Squid configuration.
 
 ### Remote Chromium
 
@@ -533,11 +575,13 @@ checks `/hello` for readiness.
 network access, database queries, text guards, model requests, documents,
 retrieval, interactive input, agent memory, secrets, tracing, and remote browser
 automation. The checked-in configuration enables internet and local network
-access, MCP, text guards, model serving and brokering, document processing and
-retrieval, telemetry, PostgreSQL, Agent Memory, Playwright Chromium, and the
-HTTP Server. A successful Chromium exercise saves `chromium.png` in the run
-output directory. Interactivity is disabled by default. The interactive
-exercise writes `answer.txt` there when enabled.
+access, MCP, text guards, Jina Reader, Starlark, model serving and brokering,
+document processing and retrieval, telemetry, PostgreSQL, Agent Memory,
+Playwright Chromium, and the HTTP Server. The Jina Reader exercise fetches
+Example Domain and the Australian Bureau of Meteorology home page and saves
+the latter's extracted text as `weather.txt`. A successful Chromium exercise
+saves `chromium.png` in the run output directory. Interactivity is disabled by
+default. The interactive exercise writes `answer.txt` there when enabled.
 
 1. Review [its TOML file](src/test_agent/metisa.toml), especially the enabled
    capabilities, local paths, allowed destinations, and credentials.
@@ -650,17 +694,19 @@ The implementation combines several controls:
   `http://example.com` and uses the HTTP Server as a local control when enabled.
 - Encrypted staged secrets, with decryption keys delivered separately through
   stdin to a provisioning process and stored in a restricted tmpfs directory.
-- MCP and agent memory authentication using separate, one-hour bearer tokens
-  signed with a fresh RSA key for each run. Tokens identify the launching
-  Windows user, sandbox run, and intended service; services verify the signature,
-  audience, run, and expiry.
+- MCP, LLM broker, and agent memory authentication using separate, one-hour
+  bearer tokens signed with a fresh RSA key for each run. Tokens identify the
+  launching Windows user, sandbox run, and intended service. Each service
+  verifies the signature, audience, run, and expiry.
 - Content sanitization and prompt injection screening for MCP results, supported
   LLM broker text, and ordinary agent memory reads and writes.
 
-The host provisions `METISA_MCP_SERVER_TOKEN` and `METISA_AGENT_MEMORY_TOKEN`
-as workload secrets when their respective services are enabled. The shared MCP
-client supplies its token automatically; direct agent memory HTTP requests must
-send the corresponding token in an `Authorization: Bearer <token>` header.
+The host provisions `METISA_MCP_SERVER_TOKEN`, `METISA_LLM_BROKER_TOKEN`, and
+`METISA_AGENT_MEMORY_TOKEN` as workload secrets when their respective services
+are enabled. The shared MCP and LLM broker clients supply their tokens
+automatically. Direct HTTP requests to authenticated endpoints must send the
+service's token in an `Authorization: Bearer <token>` header. The broker's
+`GET /health` endpoint allows unauthenticated health checks.
 
 The Playwright WebSocket grants browser control to clients that can reach it
 on the sidecar's attached networks. It has no application-level authentication.
@@ -685,6 +731,12 @@ files. Normal cleanup removes containers, networks, staged source and secret
 files, and scratch storage, while keeping output and collected logs. Cleanup
 also runs when setup or execution raises an error. Docker images remain cached
 for reuse.
+
+When upstream Chat Completions or Responses include usable token counts, the
+LLM broker records per-call input, cached input, and output counts as JSON
+under `.logs/llm-broker/usages/`. During cleanup, the sandbox writes estimated
+costs by model and a `grand_total` to `summary.json` in that directory, and
+prints the total in USD. The estimator currently prices GPT-4o models only.
 
 PostgreSQL data is retained in the Docker volume `metisa-postgress-agent-memory`,
 independently of per-run output and logs. Normal cleanup removes the PostgreSQL
@@ -725,6 +777,7 @@ sandbox. The test agent provides additional service integration exercises.
 | `src/metisa_sandbox/` | Host CLI, Docker helpers, lifecycle management, Dockerfiles, and sidecar provisioning. |
 | `src/metisa_sandbox/playwright_chromium_sidecar/` | Browser image, Playwright WebSocket server and health check, and Chromium seccomp profile. |
 | `src/metisa_sandbox/http_server_sidecar/` | ASP.NET Core runtime image, HTTP health check, and HTTP Server provisioning. |
+| `src/metisa_sandbox/jina_reader_sidecar/` | Jina Reader image, browser-based health check, and sidecar provisioning. |
 | `src/metisa_common/` | Shared specification, tool schema, terminal, secrets, screening, and client utilities. |
 | `src/metisa_landlock/` | Linux filesystem restrictions and workload bootstrap. |
 | `src/metisa_runner/` | Probe execution and handoff to the workload. |
@@ -764,7 +817,8 @@ configuration explicit so the implementation remains useful for learning.
 | A service is slow or exits unexpectedly | Inspect its logs and Docker resource allocation; models have different memory and startup requirements. |
 | PostgreSQL container name conflict | Check whether another run is using `metisa-postgres-agent-memory`; runs using PostgreSQL must execute sequentially. |
 | Agent memory cannot connect to PostgreSQL | Check `METISA_POSTGRES_PASSWORD` against the password used to initialize the retained volume, plus the database and agent memory logs. |
-| MCP or agent memory returns an authentication error | Check that the correct service token is supplied and has not expired; tokens are issued for one run and last one hour. |
+| Jina Reader fails its health check | Inspect `.logs/jina-reader/state.json` and verify that Squid allows `.example.com`. For failures on other pages, check the target domains in the Squid allowlist. |
+| MCP, LLM broker, or agent memory returns an authentication error | Check that the token is for the current run and intended service. Tokens expire after one hour. |
 
 ## License
 
