@@ -72,7 +72,7 @@ def create_jina_reader_container(
     arguments.extend(
         [
             "--tmpfs",
-            "/tmp:rw,size=64m,nosuid,nodev,noexec",
+            "/tmp:rw,size=256m,nosuid,nodev,noexec",
             "--tmpfs",
             "/home/jina:rw,size=64m,nosuid,nodev,noexec,mode=0700,uid=1001,gid=997",
         ]

@@ -61,6 +61,9 @@ from ._tools._execute_starlark_code_tools import (
 from ._tools._get_active_items_from_database_tool import (
     get_active_items_from_database,
 )
+from ._tools._get_bom_station_observation_tool import (
+    get_bom_station_observation,
+)
 from ._tools._get_classification_indicators_tool import (
     get_classification_indicators,
 )
@@ -174,6 +177,7 @@ TOOL_REGISTRY = _create_tool_registry(
         convert_document_to_markdown,
         execute_starlark_code,
         get_active_items_from_database,
+        get_bom_station_observation,
         get_classification_indicators,
         get_keyword_chunks_from_document,
         get_semantic_chunks_from_document,

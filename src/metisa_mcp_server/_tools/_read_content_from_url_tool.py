@@ -51,11 +51,15 @@ def _validate_arguments(
 def _execute_tool(
     url: str,
 ) -> dict[str, object]:
+    timeout_seconds = 300
+
     reader_endpoint = "http://metisa-jina-reader:8081/"
     headers = {
         "Accept": "text/plain",
         "X-Respond-With": "text",
         "X-Engine": "browser",
+        "X-Timeout": f"{timeout_seconds}",
+        "X-Respond-Timing": "resource-idle",
     }
     payload = {"url": url}
 
@@ -68,7 +72,7 @@ def _execute_tool(
                 reader_endpoint,
                 data=payload,
                 headers=headers,
-                timeout=(5, 60),
+                timeout=(5, timeout_seconds + 30),
             )
             content = response.text
             response.raise_for_status()

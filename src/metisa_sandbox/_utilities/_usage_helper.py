@@ -86,7 +86,7 @@ def _get_integer(
 def _get_cost(
     model: str,
     input_tokens: int,
-    cached_tokens: int | None, 
+    cached_tokens: int | None,
     output_tokens: int,
 ) -> float | None:
     if not model.startswith("gpt-4o"):
