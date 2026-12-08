@@ -22,6 +22,7 @@ from .specification_models import (
     PlaywrightChromiumSpecification,
     PostgreSqlSpecification,
     QdrantSpecification,
+    SidekickSpecification,
     SpecificationValidationError,
     SquidProxySpecification,
 )
@@ -41,7 +42,9 @@ def validate_specification(
         specification.haproxy,
     )
 
-    _validate_interactive_specification(specification.capabilities)
+    _validate_interactive_specification(
+        specification.capabilities,
+    )
 
     _validate_mcp_server_specification(
         specification.capabilities,
@@ -111,6 +114,12 @@ def validate_specification(
     _validate_http_server_specification(
         specification.capabilities,
         specification.http_server,
+    )
+
+    _validate_sidekick_specification(
+        specification.capabilities,
+        "weather_sidekick",
+        specification.weather_sidekick,
     )
 
 
@@ -481,6 +490,25 @@ def _validate_http_server_specification(
     if http_server_specification is None:
         return
     return
+
+
+def _validate_sidekick_specification(
+    capabilities: frozenset[Capability],
+    sidekick_name: str,
+    sidekick_specification: SidekickSpecification | None,
+):
+    if Capability.WEATHER_SIDEKICK in capabilities:
+        if Capability.NETWORK not in capabilities:
+            raise SpecificationValidationError(
+                f'"{sidekick_name}" capability requires "network" capability.'
+            )
+    if sidekick_specification is None:
+        return
+
+    if not sidekick_specification.module_name.strip():
+        raise SpecificationValidationError(
+            f"TOML specification {sidekick_name} must specify module_name."
+        )
 
 
 def _is_valid_domain_name_part(

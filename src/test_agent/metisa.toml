@@ -3,23 +3,24 @@ capabilities = [
     "network",
     "internet",
     # "interactive",
-    "localnet",
+    # "localnet",
     "mcp_server",
     "prompt_guard",
     "entity_guard",
-    "jina_reader",
-    "code_execution",
-    "llm_server",
+    # "jina_reader",
+    # "code_execution",
+    # "llm_server",
     "llm_broker",
-    "docling",
-    "documents",
-    "qdrant",
-    "embeddings",
-    "otel_collector",
-    "postgres",
-    "agent_memory",
-    "playwright_chromium",
-    "http_server",
+    # "docling",
+    # "documents",
+    # "qdrant",
+    # "embeddings",
+    # "otel_collector",
+    # "postgres",
+    # "agent_memory",
+    # "playwright_chromium",
+    # "http_server",
+    "weather_sidekick",
 ]
 dependencies = [
     "a2a-sdk==1.4.0",
@@ -84,6 +85,7 @@ tools = [
     "retrieve_content_from_document",
     "get_semantic_chunks_from_document",
     "get_keyword_chunks_from_document",
+    "get_bom_station_observation",
 ]
 resources = []
 
@@ -102,7 +104,7 @@ secrets = [
     "OPENAI_API_KEY=${host:OPENAI_API_KEY}",
 ]
 local_models = [
-    "granite-4-1b",
+    # "granite-4-1b",
     # "qwen-3-small",
 ]
 online_models = [
@@ -148,4 +150,8 @@ secrets = [
 environs = []
 
 [http_server]
+environs = []
+
+[weather_sidekick]
+module_name="sidekick_weather"
 environs = []

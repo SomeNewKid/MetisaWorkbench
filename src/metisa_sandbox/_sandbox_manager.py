@@ -17,6 +17,7 @@ from metisa_common.specification_models import (
     DEFAULT_TIMEOUT_MINUTES,
     LimitsSpecification,
     MetisaSpecification,
+    SidekickSpecification,
 )
 from metisa_common.terminal_helper import (
     FAILURE_INDICATOR,
@@ -139,6 +140,10 @@ from .qdrant_sidecar.qdrant_manager import (
     create_qdrant_container,
     create_qdrant_definition,
 )
+from .sidekick_sidecar.sidekick_manager import (
+    create_sidekick_container,
+    create_sidekick_definition,
+)
 from .squid_proxy_sidecar.squid_proxy_manager import (
     create_squid_proxy_container,
     create_squid_proxy_definition,
@@ -193,6 +198,7 @@ def run_metisa_container_workload_in_sandbox(
     agent_memory_container = create_agent_memory_definition()
     playwright_chromium_container = create_playwright_chromium_definition()
     http_server_container = create_http_server_definition()
+    weather_sidekick_container = create_sidekick_definition("weather_sidekick")
 
     all_containers = [
         metisa_workload_container,
@@ -213,6 +219,7 @@ def run_metisa_container_workload_in_sandbox(
         agent_memory_container,
         playwright_chromium_container,
         http_server_container,
+        weather_sidekick_container,
     ]
 
     try:
@@ -420,6 +427,25 @@ def run_metisa_container_workload_in_sandbox(
                 http_server_container,
             )
             _start_docker_container(http_server_container)
+
+        if sandbox_requirements.is_weather_sidekick_required:
+            _create_sidekick_container(
+                specification,
+                sandbox_requirements,
+                sandbox_context,
+                squid_proxy_container,
+                "weather_sidekick",
+                specification.weather_sidekick,
+                weather_sidekick_container,
+                user_sid,
+                workload_tokens,
+            )
+            _start_docker_container(weather_sidekick_container)
+            if weather_sidekick_container.secrets_key is not None:
+                provision_container_secrets(
+                    weather_sidekick_container.instance_name,
+                    weather_sidekick_container.secrets_key,
+                )
 
         _create_metisa_workload_container(
             specification,
@@ -1189,6 +1215,39 @@ def _create_http_server_container(
             specification, sandbox_context, http_server_creation_context
         )
         http_server_container.set_created(http_server_creation)
+
+
+def _create_sidekick_container(
+    metisa_specification: MetisaSpecification,
+    sandbox_requirements: SandboxRequirements,
+    sandbox_context: SandboxContext,
+    squid_proxy_container: SandboxContainer,
+    sidekick_name: str,
+    sidekick_specification: SidekickSpecification | None,
+    sidekick_container: SandboxContainer,
+    user_sid: str,
+    workload_tokens: dict[str, str],
+) -> None:
+    with terminal_status(
+        running=f"Creating {sidekick_name} container...",
+        success=f"Created {sidekick_name} container.",
+        failure=f"Could not create {sidekick_name} container.",
+    ):
+        network_names = [sandbox_context.workload_network_name]
+        sidekick_container_creation_context = _create_creation_context(
+            squid_proxy_container=squid_proxy_container,
+            network_names=network_names,
+        )
+        sidekick_container_creation = create_sidekick_container(
+            metisa_specification,
+            sidekick_name,
+            sidekick_specification,
+            sandbox_context,
+            sidekick_container_creation_context,
+            user_sid=user_sid,
+            workload_tokens=workload_tokens,
+        )
+        sidekick_container.set_created(sidekick_container_creation)
 
 
 def _create_creation_context(

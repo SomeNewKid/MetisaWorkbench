@@ -42,6 +42,7 @@ from .specification_models import (
     PlaywrightChromiumSpecification,
     PostgreSqlSpecification,
     QdrantSpecification,
+    SidekickSpecification,
     SpecificationValidationError,
     SquidProxySpecification,
 )
@@ -399,6 +400,7 @@ def _create_metisa_specification(
             "agent_memory",
             "playwright_chromium",
             "http_server",
+            "weather_sidekick",
         }
     )
 
@@ -428,6 +430,7 @@ def _create_metisa_specification(
     agent_memory = _get_agent_memory_specification(toml)
     playwright_chromium = _get_playwright_chromium_specification(toml)
     http_server = _get_http_server_specification(toml)
+    weather_sidekick = _get_sidekick_specification("weather_sidekick", toml)
 
     specification = MetisaSpecification(
         agent_name=agent_name,
@@ -453,6 +456,7 @@ def _create_metisa_specification(
         playwright_chromium=playwright_chromium,
         http_server=http_server,
         limits=limits,
+        weather_sidekick=weather_sidekick,
     )
 
     validate_specification(specification)
@@ -1224,6 +1228,50 @@ def _get_postgres_specification(
 
     return PostgreSqlSpecification(
         environs=environs,
+    )
+
+
+def _get_sidekick_specification(
+    sidekick_name: str,
+    toml: dict[str, object],
+) -> SidekickSpecification | None:
+    sidekick = toml.get(sidekick_name)
+    if not sidekick:
+        return None
+
+    if not isinstance(sidekick, dict):
+        raise SpecificationValidationError(
+            f"TOML specification {sidekick_name} must be a table."
+        )
+
+    SIDEKICK_KEYS = frozenset(
+        {
+            "module_name",
+            "environs",
+            "secrets",
+        }
+    )
+
+    _validate_known_keys(sidekick, sidekick_name, SIDEKICK_KEYS)
+
+    module_name = sidekick.get("module_name")
+    if not module_name:
+        raise SpecificationValidationError(
+            f"TOML specification {sidekick_name} must specify module_name."
+        )
+    if not isinstance(module_name, str):
+        raise SpecificationValidationError(
+            f"TOML specification {sidekick_name} module_name invalid type."
+        )
+
+    environs = _get_environs(sidekick, f"{sidekick_name} environs")
+
+    secrets = _get_secrets(sidekick, f"{sidekick_name} secrets")
+
+    return SidekickSpecification(
+        module_name=module_name,
+        environs=environs,
+        secrets=secrets,
     )
 
 

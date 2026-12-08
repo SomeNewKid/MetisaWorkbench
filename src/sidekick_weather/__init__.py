@@ -1,0 +1,1 @@
+"""Weather Sidekick CLI package."""

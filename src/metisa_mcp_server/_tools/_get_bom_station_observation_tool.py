@@ -44,9 +44,9 @@ def _read_station_observation(
     }
 
     with requests.get(
-        url, 
+        url,
         headers=headers,
-        stream=True, 
+        stream=True,
         timeout=(5, 30),
     ) as response:
         response.raise_for_status()

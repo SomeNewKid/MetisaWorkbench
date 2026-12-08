@@ -1,4 +1,4 @@
-"""Manages the host filesystem state for the LLM Broker container."""
+"""Manages the host filesystem state for the Agent Memory container."""
 
 from __future__ import annotations
 

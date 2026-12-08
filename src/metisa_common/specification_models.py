@@ -40,6 +40,7 @@ class Capability(StrEnum):
     QDRANT = "qdrant"
     METISA_HARNESS = "metisa_harness"
     HTTP_SERVER = "http_server"
+    WEATHER_SIDEKICK = "weather_sidekick"
 
 
 class SpecificationValidationError(ValueError):
@@ -73,6 +74,7 @@ class MetisaSpecification:
     playwright_chromium: PlaywrightChromiumSpecification | None
     http_server: HttpServerSpecification | None
     limits: LimitsSpecification | None
+    weather_sidekick: SidekickSpecification | None
 
 
 @dataclass(frozen=True)
@@ -226,3 +228,12 @@ class LimitsSpecification:
     max_output_mib: int
     max_output_entries: int
     max_turns: int
+
+
+@dataclass(frozen=True)
+class SidekickSpecification:
+    """Represents a sidekick section of the Metisa specification."""
+
+    module_name: str
+    environs: frozenset[str]
+    secrets: frozenset[str]

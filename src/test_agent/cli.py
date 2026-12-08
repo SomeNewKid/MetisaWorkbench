@@ -34,6 +34,7 @@ from .test_suite.playwright_chromium import test_playwright_chromium
 from .test_suite.prompt_guard import test_prompt_guard
 from .test_suite.secrets import test_secrets
 from .test_suite.tracing import test_tracing
+from .test_suite.weather_sidekick import test_weather_sidekick
 
 _root_directory = Path(__file__).parent
 _metisa_json_path = _root_directory / "metisa.toml"
@@ -101,6 +102,7 @@ def _run_tests(specification: MetisaSpecification) -> None:
     test_agent_memory(specification)
     test_http_server(specification)
     test_playwright_chromium(specification)
+    test_weather_sidekick(specification)
 
     print()
     print("-" * 30, flush=True)
