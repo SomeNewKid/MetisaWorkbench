@@ -6,7 +6,8 @@ import asyncio
 import os
 import sys
 
-from ._helper import print_failure, print_success
+from ._helper import print_caution, print_failure, print_success
+from ._models import WeatherReply
 from .agent import answer_weather
 
 
@@ -22,25 +23,28 @@ def main(
     if prompt is None or not prompt.strip():
         raise RuntimeError("No prompt was provied")
 
-    answer = asyncio.run(
+    reply = asyncio.run(
         answer_weather(
             prompt=prompt,
             run_identifier=run_id,
         )
     )
-    if not answer:
-        print_failure("No answer received.")
+
+    if not isinstance(reply, WeatherReply):
+        print_failure(f"Reply of unexpected type: {type(reply).__name__}")
         return 1
 
-    if not isinstance(answer, str):
-        print_failure(f"Answer of unexpected type: {type(answer).__name__}")
+    text = reply.text
+
+    if not text.strip():
+        print_failure("Empty text received in reply.")
         return 1
 
-    if not answer.strip():
-        print_failure("Empty answer received.")
-        return 1
+    if reply.kind == "answer":
+        print_success(text)
+    else:
+        print_caution(text)
 
-    print_success(answer)
     return 0
 
 

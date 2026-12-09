@@ -97,7 +97,7 @@ def create_sidekick_container(
     )
 
     sidekick_alias = f"{_SIDEKICK_NETWORK_PREFIX}{sidekick_name}"
-    
+
     environs: list[str] = []
 
     arguments = [

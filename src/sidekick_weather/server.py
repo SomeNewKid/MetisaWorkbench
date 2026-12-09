@@ -1,10 +1,11 @@
-"""Expose the weather agent through the shared A2A server."""
+"""Expose the weather agent through the A2A sidekick server."""
 
-from functools import partial
 from os import environ
 
 from a2a.types import AgentCapabilities, AgentCard, AgentInterface, AgentSkill
 
+from metisa_harness.models import LlmMessage
+from metisa_sidekick.models import ConversationTurn, InputRequired
 from metisa_sidekick.server import serve
 
 from .agent import answer_weather
@@ -40,7 +41,24 @@ def main() -> None:
     if not run_id:
         raise RuntimeError("METISA_RUN_ID environment variable is not set.")
 
-    answer_prompt = partial(answer_weather, run_identifier=run_id)
+    async def answer_prompt(
+        prompt: str,
+        previous_turns: list[ConversationTurn],
+    ) -> str | InputRequired:
+        conversation_history = [
+            LlmMessage(role=turn.role, content=turn.text) for turn in previous_turns
+        ]
+        reply = await answer_weather(
+            prompt=prompt,
+            conversation_history=conversation_history,
+            run_identifier=run_id,
+        )
+
+        if reply.kind == "input_required":
+            return InputRequired(question=reply.text)
+
+        return reply.text
+
     serve(card, answer_prompt)
 
 

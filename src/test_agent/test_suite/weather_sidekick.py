@@ -3,13 +3,23 @@
 import asyncio
 
 import httpx
-from a2a.client import A2ACardResolver, ClientConfig, ClientFactory
-from a2a.helpers.proto_helpers import get_message_text, new_text_message
-from a2a.types import Role, SendMessageRequest
+from a2a.client import A2ACardResolver, Client, ClientConfig, ClientFactory
+from a2a.helpers.proto_helpers import (
+    get_artifact_text,
+    get_message_text,
+    new_text_message,
+)
+from a2a.types import Role, SendMessageRequest, StreamResponse, TaskState
 
 from metisa_common.specification_models import Capability, MetisaSpecification
 
-from .._helper import print_disabled, print_success, print_suite_title
+from .._helper import (
+    print_disabled,
+    print_elapsed_time,
+    print_message,
+    print_success,
+    print_suite_title,
+)
 
 _WEATHER_BASE_URL = "http://metisa-weather_sidekick:8000"
 
@@ -21,25 +31,90 @@ def test_weather_sidekick(specification: MetisaSpecification) -> None:
         print_disabled("Weather sidekick capability not declared.")
         return
 
-    answer = asyncio.run(_ask_weather("What is the weather in Perth right now?"))
-    print_success("Weather sidekick:", answer)
+    with print_elapsed_time():
+        prompt = "What is the weather in Perth right now?"
+        print_message(prompt)
+        answer = asyncio.run(_ask_weather(prompt))
+        print_success(answer)
+
+    print(flush=True)
+
+    with print_elapsed_time():
+        prompt = "What is the weather right now?"
+        print_message(prompt)
+        answer = asyncio.run(_ask_weather(prompt, clarification_city="Perth"))
+        print_success(answer)
 
 
-async def _ask_weather(prompt: str) -> str:
+async def _ask_weather(
+    prompt: str,
+    *,
+    clarification_city: str | None = None,
+) -> str:
     async with httpx.AsyncClient(timeout=60.0, trust_env=False) as http:
         resolver = A2ACardResolver(httpx_client=http, base_url=_WEATHER_BASE_URL)
         card = await resolver.get_agent_card()
-        print(f"Discovered {card.name} ({card.version})")
-
         config = ClientConfig(httpx_client=http, streaming=False)
         client = ClientFactory(config).create(card)
-        message = new_text_message(prompt, role=Role.ROLE_USER)
-        request = SendMessageRequest(message=message)
 
-        async for event in client.send_message(request):
-            if event.HasField("message"):
-                answer = get_message_text(event.message)
-                if answer.strip():
-                    return answer
+        first = await _send(client, prompt)
+        if clarification_city is None:
+            if not first.HasField("message"):
+                raise RuntimeError("Expected a direct weather reply.")
+            answer = get_message_text(first.message)
+        else:
+            if not first.HasField("task"):
+                raise RuntimeError("Expected a task requesting a city.")
 
-    raise RuntimeError("The weather sidekick returned no text message.")
+            task = first.task
+            if task.status.state != TaskState.TASK_STATE_INPUT_REQUIRED:
+                raise RuntimeError("Expected the weather task to request input.")
+
+            question = get_message_text(task.status.message)
+            if not question.strip():
+                raise RuntimeError("The task did not include a question.")
+            print_success(question)
+            print_message(clarification_city)
+
+            second = await _send(
+                client,
+                clarification_city,
+                task_id=task.id,
+                context_id=task.context_id,
+            )
+            if not second.HasField("task"):
+                raise RuntimeError("Expected the resumed weather task.")
+
+            completed = second.task
+            if (completed.id, completed.context_id) != (task.id, task.context_id):
+                raise RuntimeError("The reply belongs to a different task.")
+            if completed.status.state != TaskState.TASK_STATE_COMPLETED:
+                raise RuntimeError("Expected the weather task to complete.")
+
+            answer = "\n".join(
+                get_artifact_text(artifact) for artifact in completed.artifacts
+            )
+
+    if not answer.strip():
+        raise RuntimeError("The weather sidekick returned no text.")
+    return answer
+
+
+async def _send(
+    client: Client,
+    text: str,
+    *,
+    task_id: str | None = None,
+    context_id: str | None = None,
+) -> StreamResponse:
+    message = new_text_message(
+        text,
+        role=Role.ROLE_USER,
+        task_id=task_id,
+        context_id=context_id,
+    )
+    request = SendMessageRequest(message=message)
+    async for response in client.send_message(request):
+        return response
+
+    raise RuntimeError("The weather sidekick returned no response.")
