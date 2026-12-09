@@ -118,8 +118,18 @@ def validate_specification(
 
     _validate_sidekick_specification(
         specification.capabilities,
-        "weather_sidekick",
+        Capability.WEATHER_SIDEKICK,
         specification.weather_sidekick,
+    )
+    _validate_recommendation_sidekick_specification(
+        specification.capabilities,
+        Capability.CINEMA_SIDEKICK,
+        specification.cinema_sidekick,
+    )
+    _validate_recommendation_sidekick_specification(
+        specification.capabilities,
+        Capability.RESTAURANT_SIDEKICK,
+        specification.restaurant_sidekick,
     )
 
 
@@ -494,20 +504,39 @@ def _validate_http_server_specification(
 
 def _validate_sidekick_specification(
     capabilities: frozenset[Capability],
-    sidekick_name: str,
+    sidekick_name: Capability,
     sidekick_specification: SidekickSpecification | None,
 ):
-    if Capability.WEATHER_SIDEKICK in capabilities:
-        if Capability.NETWORK not in capabilities:
-            raise SpecificationValidationError(
-                f'"{sidekick_name}" capability requires "network" capability.'
-            )
+    if sidekick_name in capabilities and Capability.NETWORK not in capabilities:
+        raise SpecificationValidationError(
+            f'"{sidekick_name}" capability requires "network" capability.'
+        )
     if sidekick_specification is None:
         return
 
     if not sidekick_specification.module_name.strip():
         raise SpecificationValidationError(
             f"TOML specification {sidekick_name} must specify module_name."
+        )
+
+
+def _validate_recommendation_sidekick_specification(
+    capabilities: frozenset[Capability],
+    sidekick_name: Capability,
+    sidekick_specification: SidekickSpecification | None,
+) -> None:
+    _validate_sidekick_specification(
+        capabilities, sidekick_name, sidekick_specification
+    )
+    if sidekick_name not in capabilities:
+        return
+    if sidekick_specification is None:
+        raise SpecificationValidationError(
+            f'"{sidekick_name}" capability requires a [{sidekick_name}] table.'
+        )
+    if Capability.LLM_BROKER not in capabilities:
+        raise SpecificationValidationError(
+            f'"{sidekick_name}" capability requires "llm_broker" capability.'
         )
 
 

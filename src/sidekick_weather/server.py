@@ -8,7 +8,7 @@ from metisa_harness.models import LlmMessage
 from metisa_sidekick.models import ConversationTurn, InputRequired
 from metisa_sidekick.server import serve
 
-from .agent import answer_weather
+from ._agent import answer_weather
 
 
 def main() -> None:

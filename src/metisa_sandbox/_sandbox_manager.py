@@ -199,6 +199,8 @@ def run_metisa_container_workload_in_sandbox(
     playwright_chromium_container = create_playwright_chromium_definition()
     http_server_container = create_http_server_definition()
     weather_sidekick_container = create_sidekick_definition("weather_sidekick")
+    cinema_sidekick_container = create_sidekick_definition("cinema_sidekick")
+    restaurant_sidekick_container = create_sidekick_definition("restaurant_sidekick")
 
     all_containers = [
         metisa_workload_container,
@@ -220,6 +222,8 @@ def run_metisa_container_workload_in_sandbox(
         playwright_chromium_container,
         http_server_container,
         weather_sidekick_container,
+        cinema_sidekick_container,
+        restaurant_sidekick_container,
     ]
 
     try:
@@ -428,23 +432,44 @@ def run_metisa_container_workload_in_sandbox(
             )
             _start_docker_container(http_server_container)
 
-        if sandbox_requirements.is_weather_sidekick_required:
-            _create_sidekick_container(
-                specification,
-                sandbox_requirements,
-                sandbox_context,
-                squid_proxy_container,
+        sidekicks = (
+            (
+                sandbox_requirements.is_weather_sidekick_required,
                 "weather_sidekick",
                 specification.weather_sidekick,
                 weather_sidekick_container,
+            ),
+            (
+                sandbox_requirements.is_cinema_sidekick_required,
+                "cinema_sidekick",
+                specification.cinema_sidekick,
+                cinema_sidekick_container,
+            ),
+            (
+                sandbox_requirements.is_restaurant_sidekick_required,
+                "restaurant_sidekick",
+                specification.restaurant_sidekick,
+                restaurant_sidekick_container,
+            ),
+        )
+        for required, name, sidekick_specification, container in sidekicks:
+            if not required:
+                continue
+            _create_sidekick_container(
+                specification,
+                sandbox_context,
+                squid_proxy_container,
+                name,
+                sidekick_specification,
+                container,
                 user_sid,
                 workload_tokens,
             )
-            _start_docker_container(weather_sidekick_container)
-            if weather_sidekick_container.secrets_key is not None:
+            _start_docker_container(container)
+            if container.secrets_key is not None:
                 provision_container_secrets(
-                    weather_sidekick_container.instance_name,
-                    weather_sidekick_container.secrets_key,
+                    container.instance_name,
+                    container.secrets_key,
                 )
 
         _create_metisa_workload_container(
@@ -1219,7 +1244,6 @@ def _create_http_server_container(
 
 def _create_sidekick_container(
     metisa_specification: MetisaSpecification,
-    sandbox_requirements: SandboxRequirements,
     sandbox_context: SandboxContext,
     squid_proxy_container: SandboxContainer,
     sidekick_name: str,

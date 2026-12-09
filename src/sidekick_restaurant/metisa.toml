@@ -1,0 +1,10 @@
+agent_name = "sidekick_restaurant"
+dependencies = [
+    "a2a-sdk==1.4.0",
+    "cryptography==48.0.1",
+    "mcp==2.3.0",
+    "openai==3.49.0",
+    "opentelemetry-api==1.45.1",
+    "pyyaml==6.0.3",
+    "uvicorn==0.54.0",
+]

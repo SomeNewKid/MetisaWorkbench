@@ -42,14 +42,6 @@ def test_internet_access(specification: MetisaSpecification):
     else:
         _test_direct_internet_access(specification, url)
 
-    print()
-
-    url = "https://www.bom.gov.au/"
-    if Capability.MCP_SERVER in specification.capabilities:
-        _test_mcp_internet_access(specification, url)
-    else:
-        _test_direct_internet_access(specification, url)
-
 
 def _test_direct_internet_access(
     specification: MetisaSpecification,

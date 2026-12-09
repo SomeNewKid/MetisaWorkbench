@@ -13,6 +13,7 @@ from openai.types.chat import (
     ChatCompletionMessageFunctionToolCallParam,
     ChatCompletionMessageParam,
 )
+from openai.types.shared_params import ResponseFormatJSONSchema
 
 from metisa_common.mcp_helper import MODEL_REASONING_FIELD_NAME
 
@@ -52,9 +53,15 @@ class OpenAiLlmClient:
     ) -> LlmMessage:
         tool_definitions = await self._create_tool_definitions(model_context.tools)
 
+        output_schema = model_context.output_schema
+        response_format = None
+        if output_schema is not None:
+            response_format = _reply_response_format(output_schema)
+
         instructions = model_context.instructions
 
-        if model_context.output_schema is not None:
+        # Support a none-standard JSON response schema.
+        if output_schema is not None and response_format is None:
             schema_json = json.dumps(model_context.output_schema, ensure_ascii=False)
             instructions += (
                 "\n\n"
@@ -107,6 +114,9 @@ class OpenAiLlmClient:
                 tools=tool_definitions if tool_definitions else omit,
                 tool_choice=(
                     "auto" if tool_definitions and self._supports_tool_choice else omit
+                ),
+                response_format=(
+                    response_format if response_format is not None else omit
                 ),
             )
 
@@ -233,3 +243,46 @@ class OpenAiLlmClient:
                 )
 
         return converted
+
+
+def _reply_response_format(
+    schema: dict[str, object],
+) -> ResponseFormatJSONSchema | None:
+    """Build a strict response format for a flat string-valued reply."""
+    if schema.get("type") != "object" or schema.keys() - {
+        "type",
+        "title",
+        "description",
+        "properties",
+        "required",
+        "additionalProperties",
+    }:
+        return None
+
+    properties = schema.get("properties")
+    required = schema.get("required")
+    if not isinstance(properties, dict) or not isinstance(required, list):
+        return None
+    if required != list(properties):
+        if len(required) != len(properties) or not all(
+            name in required for name in properties
+        ):
+            return None
+    if schema.get("additionalProperties", False) is not False:
+        return None
+
+    for field in properties.values():
+        if not isinstance(field, dict) or field.get("type") != "string":
+            return None
+        if field.keys() - {"type", "title", "description", "enum"}:
+            return None
+
+    strict_schema = {**schema, "additionalProperties": False}
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "agent_reply",
+            "strict": True,
+            "schema": strict_schema,
+        },
+    }

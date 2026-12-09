@@ -35,7 +35,7 @@ AnswerPrompt = Callable[[str, list[ConversationTurn]], Awaitable[str | InputRequ
 
 class _TextExecutor(AgentExecutor):
     def __init__(
-        self, 
+        self,
         answer_prompt: AnswerPrompt,
     ) -> None:
         self._answer_prompt = answer_prompt
@@ -53,7 +53,7 @@ class _TextExecutor(AgentExecutor):
             raise InvalidParamsError(message="A text prompt is required.")
 
         # On a follow-up, the SDK supplies the saved task.
-        # The helper reads the earlier messages and agent 
+        # The helper reads the earlier messages and agent
         # clarifications in order, leaving out this message
         # because we pass it separately as the prompt.
         task = context.current_task
@@ -63,7 +63,7 @@ class _TextExecutor(AgentExecutor):
         # or an InputRequired object with the clarification question.
         answer = await self._answer_prompt(prompt, previous_turns)
 
-        # A new request that already has a final answer can 
+        # A new request that already has a final answer can
         # return a plain A2A message.
         # Return here so that the SDK receives only that reply.
         if task is None and isinstance(answer, str):
@@ -156,7 +156,7 @@ def _get_previous_turns(
     task: Task | None,
     current_message_id: str,
 ) -> list[ConversationTurn]:
-    """Collection the earlier text turns for the sidekick callback."""
+    """Collect the earlier text turns for the sidekick callback."""
     if task is None:
         return []
 
@@ -166,13 +166,12 @@ def _get_previous_turns(
     messages = list(task.history)
 
     # While the task is waiting for input, the latest clarification
-    # can still be in the status message.  
-    # The SDK moves it into history as processes the follow-up. 
-    # Add it only if its ID is absent. 
+    # can still be in the status message.
+    # The SDK moves it into history as processes the follow-up.
+    # Add it only if its ID is absent.
     if task.status.HasField("message"):
         status_message = task.status.message
-        if all(message.message_id != status_message.message_id 
-               for message in messages):
+        if all(message.message_id != status_message.message_id for message in messages):
             messages.append(status_message)
 
     previous_turns: list[ConversationTurn] = []

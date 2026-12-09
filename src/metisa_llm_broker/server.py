@@ -89,6 +89,7 @@ _CHAT_REQUEST_FIELDS = frozenset(
         "stream",
         "max_tokens",
         "max_completion_tokens",
+        "response_format",
         "temperature",
         "tools",
         "tool_choice",

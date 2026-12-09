@@ -16,6 +16,7 @@ from metisa_common.specification_models import Capability, MetisaSpecification
 from .._helper import (
     print_disabled,
     print_elapsed_time,
+    print_failure,
     print_message,
     print_success,
     print_suite_title,
@@ -32,18 +33,23 @@ def test_weather_sidekick(specification: MetisaSpecification) -> None:
         return
 
     with print_elapsed_time():
-        prompt = "What is the weather in Perth right now?"
-        print_message(prompt)
-        answer = asyncio.run(_ask_weather(prompt))
-        print_success(answer)
+        try:
+            prompt = "What is the weather in Perth right now?"
+            print_message(prompt)
+            answer = asyncio.run(_ask_weather(prompt))
+            print_success(answer)
+        except Exception as error:
+            print_failure(f"Error: {error}")
 
     print(flush=True)
-
     with print_elapsed_time():
-        prompt = "What is the weather right now?"
-        print_message(prompt)
-        answer = asyncio.run(_ask_weather(prompt, clarification_city="Perth"))
-        print_success(answer)
+        try:
+            prompt = "What is the weather right now?"
+            print_message(prompt)
+            answer = asyncio.run(_ask_weather(prompt, clarification_city="Perth"))
+            print_success(answer)
+        except Exception as error:
+            print_failure(f"Error: {error}")
 
 
 async def _ask_weather(

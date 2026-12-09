@@ -111,6 +111,16 @@ class SandboxRequirements:
         return Capability.WEATHER_SIDEKICK in self._specification.capabilities
 
     @property
+    def is_cinema_sidekick_required(self) -> bool:
+        """Return whether the cinema sidekick is required."""
+        return Capability.CINEMA_SIDEKICK in self._specification.capabilities
+
+    @property
+    def is_restaurant_sidekick_required(self) -> bool:
+        """Return whether the restaurant sidekick is required."""
+        return Capability.RESTAURANT_SIDEKICK in self._specification.capabilities
+
+    @property
     def is_internet_access_required(self) -> bool:
         """Returns a flag indicating if internet access is required."""
         return Capability.INTERNET in self._specification.capabilities

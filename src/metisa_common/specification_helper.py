@@ -401,6 +401,8 @@ def _create_metisa_specification(
             "playwright_chromium",
             "http_server",
             "weather_sidekick",
+            "cinema_sidekick",
+            "restaurant_sidekick",
         }
     )
 
@@ -431,6 +433,8 @@ def _create_metisa_specification(
     playwright_chromium = _get_playwright_chromium_specification(toml)
     http_server = _get_http_server_specification(toml)
     weather_sidekick = _get_sidekick_specification("weather_sidekick", toml)
+    cinema_sidekick = _get_sidekick_specification("cinema_sidekick", toml)
+    restaurant_sidekick = _get_sidekick_specification("restaurant_sidekick", toml)
 
     specification = MetisaSpecification(
         agent_name=agent_name,
@@ -457,6 +461,8 @@ def _create_metisa_specification(
         http_server=http_server,
         limits=limits,
         weather_sidekick=weather_sidekick,
+        cinema_sidekick=cinema_sidekick,
+        restaurant_sidekick=restaurant_sidekick,
     )
 
     validate_specification(specification)

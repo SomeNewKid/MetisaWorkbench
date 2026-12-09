@@ -41,6 +41,8 @@ class Capability(StrEnum):
     METISA_HARNESS = "metisa_harness"
     HTTP_SERVER = "http_server"
     WEATHER_SIDEKICK = "weather_sidekick"
+    CINEMA_SIDEKICK = "cinema_sidekick"
+    RESTAURANT_SIDEKICK = "restaurant_sidekick"
 
 
 class SpecificationValidationError(ValueError):
@@ -75,6 +77,8 @@ class MetisaSpecification:
     http_server: HttpServerSpecification | None
     limits: LimitsSpecification | None
     weather_sidekick: SidekickSpecification | None
+    cinema_sidekick: SidekickSpecification | None = None
+    restaurant_sidekick: SidekickSpecification | None = None
 
 
 @dataclass(frozen=True)
