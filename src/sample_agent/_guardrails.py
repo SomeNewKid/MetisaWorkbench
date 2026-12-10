@@ -201,7 +201,7 @@ async def _approve_refund(
         raise GuardrailTripwire("Refund amount cannot exceed $100.00.")
 
     if refund_amount_cents > 50_00:
-        prompt = f"Approve the refund of ${refund_amount_cents / 100:.2f} (y/n)y? "
+        prompt = f"Approve the refund of ${refund_amount_cents / 100:.2f} (y/n)? "
         answer = await asyncio.to_thread(read_user_input, prompt)
         if answer.lower() not in ("y", "yes"):
             raise GuardrailTripwire("Refund not approved by user.")

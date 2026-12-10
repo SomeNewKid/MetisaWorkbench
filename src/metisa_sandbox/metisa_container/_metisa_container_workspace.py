@@ -13,6 +13,7 @@ _COMMON_MODULE_NAME = "metisa_common"
 _RUNNER_MODULE_NAME = "metisa_runner"
 _PROBES_MODULE_NAME = "metisa_probes"
 _HARNESS_MODULE_NAME = "metisa_harness"
+_SIDEKICK_MODULE_NAME = "metisa_sidekick"
 
 
 def create_staged_source_directory(
@@ -20,6 +21,7 @@ def create_staged_source_directory(
     workload_module: str,
     *,
     uses_metisa_harness: bool = False,
+    uses_metisa_sidekick: bool = False,
     workload_directory: Path | None = None,
 ) -> Path:
     """Create a staged source directory for the sandbox context."""
@@ -56,6 +58,15 @@ def create_staged_source_directory(
             staged_source_path,
             [
                 _HARNESS_MODULE_NAME,
+            ],
+        )
+
+    if uses_metisa_sidekick:
+        copy_directories_into_staged(
+            local_source_path,
+            staged_source_path,
+            [
+                _SIDEKICK_MODULE_NAME,
             ],
         )
 

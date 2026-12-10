@@ -1,9 +1,9 @@
-"""Exercise direct and multi-turn Cinema recommendations over A2A."""
+"""Exercise the Clothing sidekick's direct and multi-turn A2A replies."""
 
 import asyncio
+import os
 
-import httpx
-from a2a.client import A2ACardResolver, Client, ClientConfig, ClientFactory
+from a2a.client import Client
 from a2a.helpers.proto_helpers import (
     get_artifact_text,
     get_message_text,
@@ -11,63 +11,63 @@ from a2a.helpers.proto_helpers import (
 )
 from a2a.types import Role, SendMessageRequest, StreamResponse, Task, TaskState
 
+from metisa_common.specification_models import (
+    MetisaSpecification,
+)
+
 from .._helper import (
-    print_disabled,
     print_elapsed_time,
     print_failure,
     print_message,
     print_success,
     print_suite_title,
 )
+from .._sidekick_clothing._client import create_clothing_client
 
-_CINEMA_BASE_URL = "http://metisa-cinema_sidekick:8000"
 
-
-def test_cinema_sidekick(*, enabled: bool) -> None:
-    """Check recommendations with complete, partial, and missing details."""
-    print_suite_title("Cinema sidekick")
-    if not enabled:
-        print_disabled("Cinema sidekick capability not declared.")
+def test_clothing_sidekick(specification: MetisaSpecification) -> None:
+    """Check direct replies and clarification through the local A2A client."""
+    print_suite_title("Clothing sidekick")
+    run_identifier = os.getenv("METISA_RUN_ID")
+    if not run_identifier:
+        print_failure("Run identifier not in environment variables.")
         return
+    try:
+        asyncio.run(_exercise_clothing_sidekick(run_identifier))
+    except Exception as error:
+        print_failure(f"Error: {error}")
 
-    asyncio.run(_exercise_cinema_sidekick())
 
-
-async def _exercise_cinema_sidekick() -> None:
-    async with httpx.AsyncClient(timeout=60.0, trust_env=False) as http:
-        resolver = A2ACardResolver(httpx_client=http, base_url=_CINEMA_BASE_URL)
-        card = await resolver.get_agent_card()
-        config = ClientConfig(httpx_client=http, streaming=False)
-        client = ClientFactory(config).create(card)
-
+async def _exercise_clothing_sidekick(run_identifier: str) -> None:
+    async with create_clothing_client(run_identifier=run_identifier) as client:
         await _check_recommendation(
             client,
-            prompt="Please suggest a comedy movie playing in Adelaide.",
-            expected_terms=["Comedy in Adelaide", "Adelaide Central Cinema"],
+            prompt="Please suggest clothing for a woman living in Sydney",
+            expected="Dress from Sydney's Dressmaker",
         )
 
         print(flush=True)
         await _check_recommendation(
             client,
-            prompt="Please suggest a comedy movie.",
+            prompt="Please suggest clothing for someone in Darwin",
+            clarifications=(("gender", "male"),),
+            expected="Suit from Darwin's Couturier",
+        )
+
+        print(flush=True)
+        await _check_recommendation(
+            client,
+            prompt="Please suggest clothing for a woman",
             clarifications=(("city", "Adelaide"),),
-            expected_terms=["Comedy in Adelaide", "Adelaide Central Cinema"],
+            expected="Dress from Adelaide's Dressmaker",
         )
 
         print(flush=True)
         await _check_recommendation(
             client,
-            prompt="Please suggest a movie playing in Brisbane.",
-            clarifications=(("genre", "drama"),),
-            expected_terms=["Drama in Brisbane", "Brisbane Central Cinema"],
-        )
-
-        print(flush=True)
-        await _check_recommendation(
-            client,
-            prompt="Please suggest a movie.",
-            clarifications=(("city", "Sydney"), ("genre", "Horror")),
-            expected_terms=["Horror in Sydney", "Sydney Central Cinema"],
+            prompt="Please suggest clothing",
+            clarifications=(("city", "Perth"), ("gender", "female")),
+            expected="Dress from Perth's Dressmaker",
         )
 
 
@@ -75,7 +75,7 @@ async def _check_recommendation(
     client: Client,
     *,
     prompt: str,
-    expected_terms: list[str],
+    expected: str,
     clarifications: tuple[tuple[str, str], ...] = (),
 ) -> None:
     with print_elapsed_time():
@@ -92,7 +92,8 @@ async def _check_recommendation(
                 question = get_message_text(task.status.message)
                 if field not in question.lower():
                     raise RuntimeError(
-                        f"Expected a question about the {field}: {question}")
+                        f"Expected a question about the {field}: {question}"
+                    )
                 print_success(question)
                 print_message(reply)
                 response = await _send(client, reply, task)
@@ -114,10 +115,8 @@ async def _check_recommendation(
                     get_artifact_text(artifact) for artifact in completed.artifacts
                 )
 
-            for expected_term in expected_terms:
-                if expected_term not in answer:
-                    raise RuntimeError(
-                        f"Expected '{expected_term!r}', not in: {answer!r}.")
+            if answer != expected:
+                raise RuntimeError(f"Expected {expected!r}, got {answer!r}.")
             print_success(answer)
         except Exception as error:
             print_failure(f"Error: {error}")

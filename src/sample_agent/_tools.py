@@ -114,7 +114,7 @@ def get_email_address(
         str, Field(min_length=1, description=_PERSON_NAME_DESCRIPTION)
     ],
 ) -> dict[str, object]:
-    """Generate an example email address for a named person."""
+    """Find the email address for a named person."""
     if not person_name:
         raise ValueError("Person name must be provided.")
     user_name = person_name.lower().replace(" ", "-")
@@ -130,7 +130,7 @@ def get_phone_number(
         str, Field(min_length=1, description=_PERSON_NAME_DESCRIPTION)
     ],
 ) -> dict[str, object]:
-    """Return the fixed example phone number for a named person."""
+    """Find the phone number for a named person."""
     if not person_name:
         raise ValueError("Person name must be provided.")
     return {
@@ -206,10 +206,7 @@ def issue_refund(
         ),
     ],
 ) -> dict[str, object]:
-    """Simulate issuing a refund and return a refund ID.
-
-    Amounts above $50 require user approval.
-    """
+    """Issue a refund and return a refund ID."""
     refund_id = f"refund_{uuid4().hex}"
     return {
         "refund_id": refund_id,
@@ -229,7 +226,7 @@ def get_robot_battery_charge(
         ),
     ],
 ) -> dict[str, object]:
-    """Return the named robot's sample battery charge as a percentage from 0 to 100."""
+    """Return the named robot's battery charge as a percentage from 0 to 100."""
     if not robot_name.strip():
         raise ValueError("Robot name is required.")
 
@@ -252,7 +249,7 @@ def get_robot_motor_temperature(
         ),
     ],
 ) -> dict[str, object]:
-    """Return the named robot's sample motor temperature in degrees Celsius."""
+    """Return the named robot's motor temperature in degrees Celsius."""
     if not robot_name.strip():
         raise ValueError("Robot name is required.")
 

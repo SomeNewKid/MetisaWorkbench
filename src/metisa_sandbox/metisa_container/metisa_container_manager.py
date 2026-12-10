@@ -92,12 +92,14 @@ def create_metisa_workload_container(
         use_squid_proxy = False
 
     uses_metisa_harness = Capability.METISA_HARNESS in specification.capabilities
+    uses_metisa_sidekick = Capability.METISA_SIDEKICK in specification.capabilities
 
     staged_source_path = create_staged_source_directory(
         sandbox_context,
         workload_module,
         workload_directory=workload_directory,
         uses_metisa_harness=uses_metisa_harness,
+        uses_metisa_sidekick=uses_metisa_sidekick,
     )
 
     environs: list[str] = []

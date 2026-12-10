@@ -35,7 +35,7 @@ def get_location_of_robot_charging_station(
         ),
     ],
 ) -> dict[str, object]:
-    """Return the sample charging-station location for a named robot."""
+    """Return the charging-station location for a named robot."""
     _LOGGER.debug("get_location_of_robot_charging_station request")
 
     location = (

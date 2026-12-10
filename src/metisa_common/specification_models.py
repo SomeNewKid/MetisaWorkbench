@@ -20,11 +20,13 @@ class Capability(StrEnum):
     """Represents the declared capabilities of a Metisa workload."""
 
     AGENT_MEMORY = "agent_memory"
+    CINEMA_SIDEKICK = "cinema_sidekick"
     CODE_EXECUTION = "code_execution"
     DOCLING = "docling"
     DOCUMENTS = "documents"
     EMBEDDINGS = "embeddings"
     ENTITY_GUARD = "entity_guard"
+    HTTP_SERVER = "http_server"
     INTERACTIVE = "interactive"  # Legacy, but helpful with unit testing
     INTERNET = "internet"
     JINA_READER = "jina_reader"
@@ -38,11 +40,10 @@ class Capability(StrEnum):
     POSTGRES = "postgres"
     PROMPT_GUARD = "prompt_guard"
     QDRANT = "qdrant"
-    METISA_HARNESS = "metisa_harness"
-    HTTP_SERVER = "http_server"
-    WEATHER_SIDEKICK = "weather_sidekick"
-    CINEMA_SIDEKICK = "cinema_sidekick"
     RESTAURANT_SIDEKICK = "restaurant_sidekick"
+    METISA_HARNESS = "metisa_harness"
+    METISA_SIDEKICK = "metisa_sidekick"
+    WEATHER_SIDEKICK = "weather_sidekick"
 
 
 class SpecificationValidationError(ValueError):

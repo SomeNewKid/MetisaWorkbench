@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 
 class RestaurantReply(BaseModel):
-    """Represent a recommendation or a request for the city or cuisine."""
+    """Represent a restaurant recommendation or a request for the city or cuisine."""
 
     kind: Literal["answer", "input_required"]
     text: str

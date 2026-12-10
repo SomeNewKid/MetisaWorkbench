@@ -18,25 +18,27 @@ from metisa_common.specification_models import (
 )
 
 from ._telemetry import initialize_tracing
-from .test_suite.agent_memory import test_agent_memory
-from .test_suite.cinema_sidekick import test_cinema_sidekick
-from .test_suite.code_execution import test_code_execution
-from .test_suite.database import test_database_access
-from .test_suite.docling import test_docling
-from .test_suite.documents import test_documents
-from .test_suite.embeddings import test_embeddings
-from .test_suite.entity_guard import test_entity_guard
-from .test_suite.http_server import test_http_server
-from .test_suite.interactivity import test_interactivity
-from .test_suite.internet import test_internet_access
-from .test_suite.jina_reader import test_jina_reader
-from .test_suite.llm_broker import test_llm_broker
-from .test_suite.playwright_chromium import test_playwright_chromium
-from .test_suite.prompt_guard import test_prompt_guard
-from .test_suite.restaurant_sidekick import test_restaurant_sidekick
-from .test_suite.secrets import test_secrets
-from .test_suite.tracing import test_tracing
-from .test_suite.weather_sidekick import test_weather_sidekick
+from .test_suite._agent_memory import test_agent_memory
+from .test_suite._cinema_sidekick import test_cinema_sidekick
+from .test_suite._clothing_sidekick import test_clothing_sidekick
+from .test_suite._code_execution import test_code_execution
+from .test_suite._database import test_database_access
+from .test_suite._docling import test_docling
+from .test_suite._documents import test_documents
+from .test_suite._embeddings import test_embeddings
+from .test_suite._entity_guard import test_entity_guard
+from .test_suite._gift_sidekick import test_gift_sidekick
+from .test_suite._http_server import test_http_server
+from .test_suite._interactivity import test_interactivity
+from .test_suite._internet import test_internet_access
+from .test_suite._jina_reader import test_jina_reader
+from .test_suite._llm_broker import test_llm_broker
+from .test_suite._playwright_chromium import test_playwright_chromium
+from .test_suite._prompt_guard import test_prompt_guard
+from .test_suite._restaurant_sidekick import test_restaurant_sidekick
+from .test_suite._secrets import test_secrets
+from .test_suite._tracing import test_tracing
+from .test_suite._weather_sidekick import test_weather_sidekick
 
 _root_directory = Path(__file__).parent
 _metisa_json_path = _root_directory / "metisa.toml"
@@ -105,12 +107,10 @@ def _run_tests(specification: MetisaSpecification) -> None:
     test_http_server(specification)
     test_playwright_chromium(specification)
     test_weather_sidekick(specification)
-    test_cinema_sidekick(
-        enabled=Capability.CINEMA_SIDEKICK in specification.capabilities
-    )
-    test_restaurant_sidekick(
-        enabled=Capability.RESTAURANT_SIDEKICK in specification.capabilities
-    )
+    test_cinema_sidekick(specification)
+    test_restaurant_sidekick(specification)
+    test_gift_sidekick(specification)
+    test_clothing_sidekick(specification)
 
     print()
     print("-" * 30, flush=True)

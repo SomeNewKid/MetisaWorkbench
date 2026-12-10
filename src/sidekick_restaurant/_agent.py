@@ -11,7 +11,7 @@ from ._models import RestaurantReply
 from ._tools import recommend_restaurant
 
 # _INSTRUCTIONS = dedent("""
-#     Help the user get one fictional restaurant recommendation. Determine the
+#     Help the user get one restaurant recommendation. Determine the
 #     city and cuisine from all user turns, including the original request.
 #     Keep earlier values unless the user changes them. For example, if the
 #     user asks for a Chinese restaurant, you ask for the city, and the user
@@ -34,9 +34,9 @@ from ._tools import recommend_restaurant
 #     Australian city for which the user has asked a question, and the type
 #     of cuisine which the user wants to eat.
 #
-#     If you cannot determine the Australian city for which the user has asked a question,
-#     return a result whose kind is input_required and whose text asks for the name of
-#     an Australian city.
+#     If you cannot determine the Australian city for which the user has
+#     asked a question, return a result whose kind is input_required and whose
+#     text asks for the name of an Australian city.
 #
 #     If you know the name of the Australian city,
 #     but you cannot determine the type of cuisine,
@@ -46,7 +46,7 @@ from ._tools import recommend_restaurant
 #     When both values are known, use the recommend_restaurant tool and return
 #     a result whose kind is answer and with its recommendation as text.
 #
-#     If the user has not asked a question about a restaurant recommendation, 
+#     If the user has not asked a question about a restaurant recommendation,
 #     explain that you can only provide restaurant recommendations.
 #     """)
 
@@ -86,7 +86,7 @@ async def answer_restaurant(
     """Return the tool's recommendation or ask for the city or cuisine."""
     agent = AgentDefinition(
         name="restaurant_sidekick",
-        description="Recommends a fictional restaurant in an Australian capital city.",
+        description="Recommends a restaurant in an Australian capital city.",
         model="gpt-4o",
         instructions=_INSTRUCTIONS,
         tools=[recommend_restaurant],

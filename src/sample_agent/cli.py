@@ -101,6 +101,10 @@ def main(
     # Conversely, if a prompt is not provided in the arguments,
     # then the AI agent will work as a chatbot.
     #
+    # Tip:
+    # - Put the prompt in apostrophes rather than quotation marks,
+    #   to avoid problems with symbols such as dollar signs.
+    #
     # Example prompts:
     # - Look up product code "chair". (Tests guardrails)
     # - How many company values do we have? (Tests RAG)
@@ -110,6 +114,7 @@ def main(
     #   (over $50 requires approval, and over $100 is automatically rejected)
     # - Can the robot named Bolt enter the race? (Test skills.)
     # - Can the robot named Alice be placed in storage? (Test skills with scripts)
+    # - Can my robot be placed in storage? (Test memory)
     #
     run_id = os.getenv("METISA_RUN_ID")
     if not run_id:
@@ -188,22 +193,22 @@ async def _run_agent(
     email_agent = AgentDefinition(
         name="email_agent",
         description=(
-            "Generate an example email address for a named person. "
+            "Finds the email address for a named person. "
             "Pass the resolved person's name in a self-contained request."
         ),
         model=_EMAIL_AGENT_MODEL,
-        instructions="You provide the email address for the specified user.",
+        instructions="You provide the email address for a specified person.",
         tools=[get_email_address],
     )
 
     phone_agent = AgentDefinition(
         name="phone_agent",
         description=(
-            "Return the sample phone number for a named person. "
+            "Finds the phone number for a named person. "
             "Pass the resolved person's name in a self-contained request."
         ),
         model=_PHONE_AGENT_MODEL,
-        instructions="You provide the phone number for the specified user.",
+        instructions="You provide the phone number for a specified person.",
         tools=[get_phone_number],
     )
 
@@ -322,9 +327,6 @@ async def _run_agent(
 
             if prompt.lower() in exit_terms:
                 print_success("Okay.")
-                print()
-                print("-" * 20)
-                print(flush=True)
                 break
 
             with print_elapsed_time():
@@ -363,11 +365,12 @@ async def _run_agent(
                 else:
                     raise RuntimeError("No final text returned.")
 
-                if single_prompt:
-                    print()
-                    print("-" * 20)
-                    print(flush=True)
-                    break
+            if single_prompt:
+                break
+
+        print()
+        print("-" * 20)
+        print(flush=True)
 
         if use_memory:
             await _record_snapshot("snapshot-before-episodes.md")

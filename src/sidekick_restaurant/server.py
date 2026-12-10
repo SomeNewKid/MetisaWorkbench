@@ -19,7 +19,7 @@ def main() -> None:
 
     card = AgentCard(
         name="Restaurant sidekick",
-        description="Recommends a fictional restaurant in an Australian capital city.",
+        description="Recommends a restaurant in an Australian capital city.",
         version="0.1.0",
         capabilities=AgentCapabilities(streaming=False),
         default_input_modes=["text/plain"],
@@ -28,7 +28,7 @@ def main() -> None:
             AgentSkill(
                 id="restaurant-recommendation",
                 name="Restaurant recommendation",
-                description="Suggests one fictional restaurant by city and cuisine.",
+                description="Suggests one restaurant by city and cuisine.",
                 tags=["restaurants", "cuisine"],
             ),
         ],

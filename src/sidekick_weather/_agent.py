@@ -31,19 +31,19 @@ _AGENT_MODEL = "gpt-4o"
 #     return the product identifier and station identifier which you need for
 #     the get_weather_station_report.
 
-#     Then use the get_weather_station_report tool, providing the product identifier 
+#     Then use the get_weather_station_report tool, providing the product identifier
 #     and station identifier.  This tool will return observations abotu the current
 #     weather in the Australian city.
 
 #     Use the report from the get_weather_station_report tool to answer the user's
 #     question.
 
-#     If you cannot determine the Australian city for which the user has asked a question,
-#     return a result whose kind is input_required and whose text asks for the name of
-#     an Australian city.
+#     If you cannot determine the Australian city for which the user has
+#     asked a question, return a result whose kind is input_required and
+#     whose text asks for the name of an Australian city.
 
-#     If the user's prompt only provides the name of a city, interpret the reply in light
-#     of the preceding whether question.
+#     If the user's prompt only provides the name of a city, interpret the reply
+#     in light of the preceding whether question.
 
 #     If the user has not asked a question about the weather, explain that you can only
 #     answer questions about the weather.

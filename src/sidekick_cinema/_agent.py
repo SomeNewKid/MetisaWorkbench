@@ -11,7 +11,7 @@ from ._models import CinemaReply
 from ._tools import recommend_movie
 
 # _INSTRUCTIONS = dedent("""
-#     Help the user get one fictional movie recommendation. Determine the
+#     Help the user get one movie recommendation. Determine the
 #     city and genre from all user turns, including the original request.
 #     Keep earlier values unless the user changes them. For example, if
 #     the user asks for a comedy, you ask for the city, and the user says
@@ -33,19 +33,19 @@ from ._tools import recommend_movie
 #     Australian city for which the user has asked a question, and the genre
 #     of movie which the user wants to watch.
 #
-#     If you cannot determine the Australian city for which the user has asked a question,
-#     return a result whose kind is input_required and whose text asks for the name of
-#     an Australian city.
+#     If you cannot determine the Australian city for which the user has asked
+#     a question, return a result whose kind is input_required and whose text
+#     asks for the name of an Australian city.
 #
 #     If you know the name of the Australian city,
 #     but you cannot determine the genre of movie which the user wants to watch,
-#     return a result whose kind is input_required and whose text asks for the 
+#     return a result whose kind is input_required and whose text asks for the
 #     genre of movie.
 #
 #     When both values are known, use the recommend_movie tool and return
 #     a result whose kind is answer and with its recommendation as text.
 #
-#     If the user has not asked a question about a movie recommendation, 
+#     If the user has not asked a question about a movie recommendation,
 #     explain that you can only provide movie recommendations.
 #     """)
 
@@ -85,7 +85,7 @@ async def answer_cinema(
     """Return the tool's recommendation or ask for one missing value."""
     agent = AgentDefinition(
         name="cinema_sidekick",
-        description="Recommends a fictional movie in an Australian capital city.",
+        description="Recommends a movie in an Australian capital city.",
         model="gpt-4o",
         instructions=_INSTRUCTIONS,
         tools=[recommend_movie],

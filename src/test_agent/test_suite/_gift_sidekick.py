@@ -1,9 +1,9 @@
-"""Exercise direct and multi-turn Restaurant recommendations over A2A."""
+"""Exercise the Gift sidekick's direct and multi-turn A2A replies."""
 
 import asyncio
+import os
 
-import httpx
-from a2a.client import A2ACardResolver, Client, ClientConfig, ClientFactory
+from a2a.client import Client
 from a2a.helpers.proto_helpers import (
     get_artifact_text,
     get_message_text,
@@ -11,63 +11,63 @@ from a2a.helpers.proto_helpers import (
 )
 from a2a.types import Role, SendMessageRequest, StreamResponse, Task, TaskState
 
+from metisa_common.specification_models import (
+    MetisaSpecification,
+)
+
 from .._helper import (
-    print_disabled,
     print_elapsed_time,
     print_failure,
     print_message,
     print_success,
     print_suite_title,
 )
+from .._sidekick_gift._client import create_gift_client
 
-_RESTAURANT_BASE_URL = "http://metisa-restaurant_sidekick:8000"
 
-
-def test_restaurant_sidekick(*, enabled: bool) -> None:
-    """Check recommendations with complete, partial, and missing details."""
-    print_suite_title("Restaurant sidekick")
-    if not enabled:
-        print_disabled("Restaurant sidekick capability not declared.")
+def test_gift_sidekick(specification: MetisaSpecification) -> None:
+    """Check direct replies and clarification through the local A2A client."""
+    print_suite_title("Gift sidekick")
+    run_identifier = os.getenv("METISA_RUN_ID")
+    if not run_identifier:
+        print_failure("Run identifier not in environment variables.")
         return
+    try:
+        asyncio.run(_exercise_gift_sidekick(run_identifier))
+    except Exception as error:
+        print_failure(f"Error: {error}")
 
-    asyncio.run(_exercise_restaurant_sidekick())
 
-
-async def _exercise_restaurant_sidekick() -> None:
-    async with httpx.AsyncClient(timeout=60.0, trust_env=False) as http:
-        resolver = A2ACardResolver(httpx_client=http, base_url=_RESTAURANT_BASE_URL)
-        card = await resolver.get_agent_card()
-        config = ClientConfig(httpx_client=http, streaming=False)
-        client = ClientFactory(config).create(card)
-
+async def _exercise_gift_sidekick(run_identifier: str) -> None:
+    async with create_gift_client(run_identifier=run_identifier) as client:
         await _check_recommendation(
             client,
-            prompt="Please suggest a pizza restaurant in Perth",
-            expected="Perth's Pizza Palace",
+            prompt="Please suggest a gift for a woman living in Sydney",
+            expected="Gift card to Sydney's Gallery",
         )
 
         print(flush=True)
         await _check_recommendation(
             client,
-            prompt="Please suggest a Chinese restaurant",
-            clarifications=(("city", "Brisbane"),),
-            expected="Brisbane's Chinese Palace",
+            prompt="Please suggest a gift for someone in Darwin",
+            clarifications=(("gender", "male"),),
+            expected="Gift card to Darwin's Speedway",
         )
 
         print(flush=True)
         await _check_recommendation(
             client,
-            prompt="Please suggest a restaurant in Hobart",
-            clarifications=(("cuisine", "pasta"),),
-            expected="Hobart's Pasta Palace",
+            prompt="Please suggest a gift for a woman",
+            clarifications=(("city", "Adelaide"),),
+            expected="Gift card to Adelaide's Gallery",
         )
 
         print(flush=True)
         await _check_recommendation(
             client,
-            prompt="Please suggest a restaurant",
-            clarifications=(("city", "Adelaide"), ("cuisine", "Vietnamese")),
-            expected="Adelaide's Vietnamese Palace",
+            prompt="Please suggest a gift",
+            clarifications=(("city", "Perth"), ("gender", "female")),
+            expected="Gift card to Perth's Gallery",
         )
 
 
@@ -92,7 +92,8 @@ async def _check_recommendation(
                 question = get_message_text(task.status.message)
                 if field not in question.lower():
                     raise RuntimeError(
-                        f"Expected a question about the {field}: {question}")
+                        f"Expected a question about the {field}: {question}"
+                    )
                 print_success(question)
                 print_message(reply)
                 response = await _send(client, reply, task)
@@ -114,8 +115,8 @@ async def _check_recommendation(
                     get_artifact_text(artifact) for artifact in completed.artifacts
                 )
 
-            if expected not in answer:
-                raise RuntimeError(f"Expected '{expected!r}', not in: {answer!r}.")
+            if answer != expected:
+                raise RuntimeError(f"Expected {expected!r}, got {answer!r}.")
             print_success(answer)
         except Exception as error:
             print_failure(f"Error: {error}")

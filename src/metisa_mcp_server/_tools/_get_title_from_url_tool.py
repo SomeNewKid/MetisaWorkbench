@@ -31,10 +31,7 @@ def get_title_from_url(
         ),
     ],
 ) -> dict[str, object]:
-    """Return the HTML page title.
-
-    An empty title means no title was extracted.
-    """
+    """Return the HTML page title."""
     _validate_arguments(url)
 
     result = _execute_tool(url)

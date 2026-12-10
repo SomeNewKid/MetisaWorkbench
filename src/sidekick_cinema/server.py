@@ -19,7 +19,7 @@ def main() -> None:
 
     card = AgentCard(
         name="Cinema sidekick",
-        description="Recommends a fictional movie in an Australian capital city.",
+        description="Recommends a movie in an Australian capital city.",
         version="0.1.0",
         capabilities=AgentCapabilities(streaming=False),
         default_input_modes=["text/plain"],
@@ -28,7 +28,7 @@ def main() -> None:
             AgentSkill(
                 id="cinema-recommendation",
                 name="Cinema recommendation",
-                description="Suggests one fictional movie by city and genre.",
+                description="Suggests one movie by city and genre.",
                 tags=["cinema", "movies"],
             ),
         ],
