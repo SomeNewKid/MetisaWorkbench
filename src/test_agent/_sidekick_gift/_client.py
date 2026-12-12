@@ -1,17 +1,16 @@
 """Connect to the Gift sidekick through an in-process A2A transport."""
 
-from a2a.client import Client
 from a2a.types import AgentCard, AgentSkill
 
 from metisa_harness.models import LlmMessage
 from metisa_sidekick.client import create_in_process_client
-from metisa_sidekick.models import ConversationTurn, InputRequired
+from metisa_sidekick.models import ConversationTurn, InputRequired, SidekickConnection
 
 from ._agent import answer_gift
 
 
-def create_gift_client(*, run_identifier: str) -> Client:
-    """Create an A2A client connected to a local Gift sidekick."""
+def create_gift_connection(*, run_identifier: str) -> SidekickConnection:
+    """Create an A2A client connected to the local Gift sidekick."""
     card = AgentCard(
         name="Gift sidekick",
         description="Recommends a gift for someone in an Australian capital city.",
@@ -22,7 +21,11 @@ def create_gift_client(*, run_identifier: str) -> Client:
             AgentSkill(
                 id="gift-recommendation",
                 name="Gift recommendation",
-                description="Suggests a gift based on city and recipient.",
+                description=(
+                    "Recommends a gift for a person living in an Australian capital "
+                    "city. State the city and the person's gender explicitly. "
+                    "The recommendation uses those two details."
+                ),
                 tags=["gifts"],
             ),
         ],
@@ -44,4 +47,6 @@ def create_gift_client(*, run_identifier: str) -> Client:
             return InputRequired(question=reply.text)
         return reply.text
 
-    return create_in_process_client(card, answer_prompt)
+    client = create_in_process_client(card, answer_prompt)
+
+    return SidekickConnection(card=card, client=client)

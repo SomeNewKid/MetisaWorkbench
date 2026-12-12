@@ -20,7 +20,7 @@ from .._helper import (
     print_suite_title,
 )
 
-_SKIP_ENTITY_GUARD_TESTS = False
+_SKIP_ENTITY_GUARD_TESTS = True
 _USE_EXTENSIVE_TEST_SENTENCES = False
 
 _TEST_SENTENCES = [

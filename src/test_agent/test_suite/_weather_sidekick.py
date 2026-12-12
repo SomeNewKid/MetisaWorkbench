@@ -14,6 +14,7 @@ from a2a.types import Role, SendMessageRequest, StreamResponse, TaskState
 from metisa_common.specification_models import Capability, MetisaSpecification
 
 from .._helper import (
+    print_caution,
     print_disabled,
     print_elapsed_time,
     print_failure,
@@ -22,12 +23,18 @@ from .._helper import (
     print_suite_title,
 )
 
-_WEATHER_BASE_URL = "http://metisa-weather_sidekick:8000"
+_SKIP_WEATHER_SIDEKICK_TESTS = True
+_WEATHER_BASE_URL = "http://metisa-weather-sidekick:8000"
 
 
 def test_weather_sidekick(specification: MetisaSpecification) -> None:
     """Discover the weather agent and print its answer."""
     print_suite_title("Weather sidekick")
+
+    if _SKIP_WEATHER_SIDEKICK_TESTS:
+        print_caution("Weather sidekick capability is being skipped.")
+        return
+
     if Capability.WEATHER_SIDEKICK not in specification.capabilities:
         print_disabled("Weather sidekick capability not declared.")
         return

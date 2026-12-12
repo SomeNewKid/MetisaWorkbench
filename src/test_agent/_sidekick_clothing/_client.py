@@ -1,20 +1,19 @@
 """Connect to the Clothing sidekick through an in-process A2A transport."""
 
-from a2a.client import Client
 from a2a.types import AgentCard, AgentSkill
 
 from metisa_harness.models import LlmMessage
 from metisa_sidekick.client import create_in_process_client
-from metisa_sidekick.models import ConversationTurn, InputRequired
+from metisa_sidekick.models import ConversationTurn, InputRequired, SidekickConnection
 
 from ._agent import answer_clothing
 
 
-def create_clothing_client(*, run_identifier: str) -> Client:
-    """Create an A2A client connected to a local Clothing sidekick."""
+def create_clothing_connection(*, run_identifier: str) -> SidekickConnection:
+    """Create an A2A client connected to the local Clothing sidekick."""
     card = AgentCard(
         name="Clothing sidekick",
-        description="Recommends a clothing for someone in an Australian capital city.",
+        description="Recommends clothing based on the person's city and gender.",
         version="0.1.0",
         default_input_modes=["text/plain"],
         default_output_modes=["text/plain"],
@@ -22,8 +21,12 @@ def create_clothing_client(*, run_identifier: str) -> Client:
             AgentSkill(
                 id="clothing-recommendation",
                 name="Clothing recommendation",
-                description="Suggests a clothing based on city and recipient.",
-                tags=["clothings"],
+                description=(
+                    "Recommends clothing for a person living in an Australian capital "
+                    "city. State the city and the person's gender explicitly. "
+                    "The recommendation uses those two details."
+                ),
+                tags=["clothing"],
             ),
         ],
     )
@@ -44,4 +47,6 @@ def create_clothing_client(*, run_identifier: str) -> Client:
             return InputRequired(question=reply.text)
         return reply.text
 
-    return create_in_process_client(card, answer_prompt)
+    client = create_in_process_client(card, answer_prompt)
+
+    return SidekickConnection(card=card, client=client)

@@ -707,7 +707,7 @@ def _start_docker_containers(
 def _start_docker_container(
     container: SandboxContainer,
 ) -> None:
-    container_title = container.title
+    container_title = container.title.replace("_", " ").capitalize()
     with terminal_status(
         running=f"Starting {container_title} container.",
         success=f"Started {container_title} container.",
@@ -1252,10 +1252,11 @@ def _create_sidekick_container(
     user_sid: str,
     workload_tokens: dict[str, str],
 ) -> None:
+    print_name = sidekick_name.replace("_", " ").capitalize()
     with terminal_status(
-        running=f"Creating {sidekick_name} container...",
-        success=f"Created {sidekick_name} container.",
-        failure=f"Could not create {sidekick_name} container.",
+        running=f"Creating {print_name} container...",
+        success=f"Created {print_name} container.",
+        failure=f"Could not create {print_name} container.",
     ):
         network_names = [sandbox_context.workload_network_name]
         sidekick_container_creation_context = _create_creation_context(

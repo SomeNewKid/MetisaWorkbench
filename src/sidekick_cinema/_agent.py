@@ -85,7 +85,11 @@ async def answer_cinema(
     """Return the tool's recommendation or ask for one missing value."""
     agent = AgentDefinition(
         name="cinema_sidekick",
-        description="Recommends a movie in an Australian capital city.",
+        description=(
+            "Recommends a movie playing in an Australian capital "
+            "city. State the city and the movie's genre explicitly. "
+            "The recommendation uses those two details."
+        ),
         model="gpt-4o",
         instructions=_INSTRUCTIONS,
         tools=[recommend_movie],

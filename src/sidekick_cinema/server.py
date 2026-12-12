@@ -36,7 +36,7 @@ def main() -> None:
             AgentInterface(
                 protocol_binding="JSONRPC",
                 protocol_version="1.0",
-                url="http://metisa-cinema_sidekick:8000/a2a",
+                url="http://metisa-cinema-sidekick:8000/a2a",
             ),
         ],
     )

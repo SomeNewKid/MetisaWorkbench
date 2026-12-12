@@ -32,7 +32,7 @@ def main() -> None:
             AgentInterface(
                 protocol_binding="JSONRPC",
                 protocol_version="1.0",
-                url="http://metisa-weather_sidekick:8000/a2a",
+                url="http://metisa-weather-sidekick:8000/a2a",
             ),
         ],
     )

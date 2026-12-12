@@ -37,6 +37,7 @@ from .test_suite._playwright_chromium import test_playwright_chromium
 from .test_suite._prompt_guard import test_prompt_guard
 from .test_suite._restaurant_sidekick import test_restaurant_sidekick
 from .test_suite._secrets import test_secrets
+from .test_suite._sidekick_team import test_sidekick_team
 from .test_suite._tracing import test_tracing
 from .test_suite._weather_sidekick import test_weather_sidekick
 
@@ -111,6 +112,7 @@ def _run_tests(specification: MetisaSpecification) -> None:
     test_restaurant_sidekick(specification)
     test_gift_sidekick(specification)
     test_clothing_sidekick(specification)
+    test_sidekick_team(specification)
 
     print()
     print("-" * 30, flush=True)

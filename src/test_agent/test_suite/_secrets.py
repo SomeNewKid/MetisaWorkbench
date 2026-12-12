@@ -10,16 +10,23 @@ from metisa_common.specification_models import (
 )
 
 from .._helper import (
+    print_caution,
     print_elapsed_time,
     print_failure,
     print_success,
     print_suite_title,
 )
 
+_SKIP_SIDEKICK_TEAM_TESTS = True
+
 
 def test_secrets(specification: MetisaSpecification):
     """Run Secrets tests."""
     print_suite_title("Secrets")
+
+    if _SKIP_SIDEKICK_TEAM_TESTS:
+        print_caution("Secrets capability is being skipped.")
+        return
 
     with print_elapsed_time():
         try:

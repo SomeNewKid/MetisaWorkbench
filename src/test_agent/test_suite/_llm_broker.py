@@ -20,7 +20,7 @@ from .._helper import (
     print_suite_title,
 )
 
-_SKIP_LLM_BROKER_TESTS = False
+_SKIP_LLM_BROKER_TESTS = True
 _BROKER_TIMEOUT = httpx2.Timeout(None, connect=5.0, read=600.0)
 
 

@@ -96,7 +96,8 @@ def create_sidekick_container(
         sandbox_context, sidekick_module_name
     )
 
-    sidekick_alias = f"{_SIDEKICK_NETWORK_PREFIX}{sidekick_name}"
+    alias_suffix = sidekick_name.replace("_", "-")
+    sidekick_alias = f"{_SIDEKICK_NETWORK_PREFIX}{alias_suffix}"
 
     environs: list[str] = []
 

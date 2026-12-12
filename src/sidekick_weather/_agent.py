@@ -88,7 +88,11 @@ async def answer_weather(
         raise ValueError("Run identifier must be provided.")
     agent = AgentDefinition(
         name="weather_sidekick",
-        description="Answers a user's question about the weather in an Australian city",
+        description=(
+            "Answers a user's question about the weather in an Australian capital "
+            "city. State the city explicitly. "
+            "The weather observation requires that detail."
+        ),
         model=_AGENT_MODEL,
         instructions=_INSTRUCTIONS,
         tools=[

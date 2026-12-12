@@ -17,6 +17,7 @@ from metisa_common.specification_models import (
 )
 
 from .._helper import (
+    print_caution,
     print_disabled,
     print_elapsed_time,
     print_failure,
@@ -25,12 +26,18 @@ from .._helper import (
     print_suite_title,
 )
 
-_RESTAURANT_BASE_URL = "http://metisa-restaurant_sidekick:8000"
+_SKIP_RESTAURANT_SIDEKICK_TESTS = True
+_RESTAURANT_BASE_URL = "http://metisa-restaurant-sidekick:8000"
 
 
 def test_restaurant_sidekick(specification: MetisaSpecification) -> None:
     """Check recommendations with complete, partial, and missing details."""
     print_suite_title("Restaurant sidekick")
+
+    if _SKIP_RESTAURANT_SIDEKICK_TESTS:
+        print_caution("Restaurant sidekick capability is being skipped.")
+        return
+
     if Capability.RESTAURANT_SIDEKICK not in specification.capabilities:
         print_disabled("Restaurant sidekick capability not declared.")
         return

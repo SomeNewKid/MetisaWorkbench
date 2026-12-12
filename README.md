@@ -446,6 +446,8 @@ stops the run and cleans up if a limit is exceeded. The sample agent passes
 | `http_server` | Serves an ASP.NET Core 8 application on the internal workload network. Requires `network`. |
 | `code_execution` | Provides Starlark execution in a separate Go service. Requires `mcp_server`. |
 | `metisa_harness` | Stages the `metisa_harness` Python package in the workload container. Configure `llm_broker` when using the default model client. |
+| `metisa_sidekick` | Stages the shared A2A Python package. Declare `a2a-sdk` in the workload's `dependencies`. |
+| `cinema_sidekick`, `restaurant_sidekick`, `weather_sidekick` | Start the configured A2A sidecars on the workload network. Each uses a matching TOML table with `module_name`. |
 | `llm_server` | Runs a llama.cpp container for each model in `[llm_server].models`. Requires `network`; use with the broker for workload access. |
 | `llm_broker` | Routes requests to configured local model aliases and online OpenAI models. Requires `network`, `prompt_guard`, and `entity_guard`. |
 | `documents` | Serves files staged from `[documents].local_directory` through Nginx. |
@@ -543,7 +545,7 @@ normal Playwright page API to navigate, click, and capture screenshots.
 `[playwright_chromium].environs` can supply environment variables to the
 sidecar, such as `DEBUG=pw:browser` for browser diagnostics.
 
-The [browser test](src/test_agent/test_suite/playwright_chromium.py) opens the
+The [browser test](src/test_agent/test_suite/_playwright_chromium.py) opens the
 HTTP Server when `http_server` is enabled and renders an inline page otherwise.
 Use the configured MCP Server tools to fetch public web content for Prompt
 Guard screening.
@@ -571,21 +573,25 @@ checks `/hello` for readiness.
 
 ## Run the sandbox test agent
 
-[`test_agent`](src/test_agent) exercises the sandbox services, including
-network access, database queries, text guards, model requests, documents,
-retrieval, interactive input, agent memory, secrets, tracing, and remote browser
-automation. The checked-in configuration enables internet and local network
-access, MCP, text guards, Jina Reader, Starlark, model serving and brokering,
-document processing and retrieval, telemetry, PostgreSQL, Agent Memory,
-Playwright Chromium, and the HTTP Server. The Jina Reader exercise fetches
-Example Domain and the Australian Bureau of Meteorology home page and saves
-the latter's extracted text as `weather.txt`. A successful Chromium exercise
-saves `chromium.png` in the run output directory. Interactivity is disabled by
-default. The interactive exercise writes `answer.txt` there when enabled.
+[`test_agent`](src/test_agent) exercises sandbox services. The checked-in
+configuration enables internet access, MCP, text guards, the LLM broker, and
+three agent sidecars. Additional exercises cover database access, documents,
+retrieval, interactive input, agent memory, tracing, and remote browser
+automation. Which exercises run depends on the workload's capabilities and
+the skip flags in the test suite. The Jina Reader exercise
+fetches Example Domain and the Australian Bureau of Meteorology home page
+and saves the latter's extracted text as `weather.txt`. The Chromium and
+interactive exercises write `chromium.png` and `answer.txt` respectively to
+the run output directory when enabled and successful.
+
+The [Sidekick team example](src/test_agent/test_suite/_sidekick_team.py) uses
+Metisa Harness to coordinate specialized agents over Agent-to-Agent (A2A),
+including in-process Sidekicks and HTTP sidecars. It demonstrates pausing
+and resuming a team run when clarification is needed.
 
 1. Review [its TOML file](src/test_agent/metisa.toml), especially the enabled
    capabilities, local paths, allowed destinations, and credentials.
-2. Set `local_models_directory` to your model directory. For the enabled
+2. Set `local_models_directory` to your model directory. If you enable the
    `llm_server` capability, provide the GGUF files under
    `<directory>/<repo>/<revision>/<filename>`, matching `[llm_server].models`.
 3. Provide Prompt Guard model directories beneath the same model directory:
@@ -605,17 +611,17 @@ default. The interactive exercise writes `answer.txt` there when enabled.
    $env:METISA_PROBE_2 = "Retrieved from host's environment variables"
    ```
 
-   Set `METISA_POSTGRES_PASSWORD` for the checked-in configuration. Use the
-   password that initialized the volume when reusing it. Set
+   If you enable PostgreSQL, set `METISA_POSTGRES_PASSWORD`. Use the password
+   that initialized the volume when reusing it. Set
    `SANDBOX_TESTER_MARIADB_CREDENTIALS` in `username,password` format or remove
    the database tool and its secret reference from `[mcp_server]`. Set
    `OPENAI_API_KEY` for the configured LLM broker.
-5. For the MariaDB exercise, provide the backend configured through HAProxy.
-   The test configuration routes port 3306 to `host.docker.internal`.
-6. Populate the configured document directory, currently `.docs`, with the
-   files referenced by [the test suite](src/test_agent/test_suite).
-7. [Publish the HTTP Server application](#http-server) before running the
-   checked-in configuration.
+5. To run the MariaDB exercise, enable `localnet` and provide the backend
+   configured through HAProxy. The test configuration routes port 3306 to
+   `host.docker.internal`.
+6. If you enable `documents`, populate the configured directory, currently
+   `.docs`, with the files referenced by [the test suite](src/test_agent/test_suite).
+7. If you enable `http_server`, [publish the HTTP Server application](#http-server).
 
 Launch the test agent from the repository root.
 

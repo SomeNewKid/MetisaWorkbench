@@ -86,7 +86,11 @@ async def answer_restaurant(
     """Return the tool's recommendation or ask for the city or cuisine."""
     agent = AgentDefinition(
         name="restaurant_sidekick",
-        description="Recommends a restaurant in an Australian capital city.",
+        description=(
+            "Recommends a restaurant in an Australian capital "
+            "city. State the city and the type of cuisine explicitly. "
+            "The recommendation uses those two details."
+        ),
         model="gpt-4o",
         instructions=_INSTRUCTIONS,
         tools=[recommend_restaurant],
