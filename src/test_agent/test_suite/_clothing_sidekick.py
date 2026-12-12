@@ -24,8 +24,7 @@ from .._helper import (
     print_suite_title,
 )
 from .._sidekick_clothing._client import create_clothing_connection
-
-_SKIP_CLOTHING_SIDEKICK_TESTS = True
+from ._skippers import _SKIP_CLOTHING_SIDEKICK_TESTS
 
 
 def test_clothing_sidekick(specification: MetisaSpecification) -> None:

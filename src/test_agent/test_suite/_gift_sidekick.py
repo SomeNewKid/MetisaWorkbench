@@ -24,8 +24,7 @@ from .._helper import (
     print_suite_title,
 )
 from .._sidekick_gift._client import create_gift_connection
-
-_SKIP_GIFT_SIDEKICK_TESTS = True
+from ._skippers import _SKIP_GIFT_SIDEKICK_TESTS
 
 
 def test_gift_sidekick(specification: MetisaSpecification) -> None:

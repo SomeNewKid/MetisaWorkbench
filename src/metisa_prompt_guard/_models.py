@@ -3,7 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Protocol
+
+
+class IndicatorSource(StrEnum):
+    """Identify the origin of a classification indicator."""
+
+    HEURISTIC = "Heuristic"
+    MODEL = "Model"
+    ERROR = "Error"
 
 
 @dataclass(frozen=True)
@@ -12,6 +21,7 @@ class Indicator:
 
     check_id: str
     explanation: str
+    source: IndicatorSource
 
 
 class Check(Protocol):

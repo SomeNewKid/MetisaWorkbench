@@ -114,11 +114,20 @@ answering follow-up questions. Type `exit` or `quit` to end the session.
 .\.venv\Scripts\python.exe -m metisa_sandbox sample_agent
 ```
 
-Chat mode requires the `interactive` capability, which the sample enables.
+Interactive chat requires the `interactive` capability, which the sample enables.
 The sample's 10-minute workload timeout covers the chat session, including time
-spent waiting for input. The sandbox supplies `METISA_RUN_ID` and
-`METISA_USER_SID` in both modes. The refund example
-`Issue a refund for $75.40.` requires interactive approval in either mode.
+spent waiting for input.
+
+**Scripted chatbot.** Pass `--scripted` to run through a series of scripted
+prompts in a single conversation.
+
+```powershell
+.\.venv\Scripts\python.exe -m metisa_sandbox sample_agent --scripted
+```
+
+The sandbox supplies `METISA_RUN_ID` and `METISA_USER_SID` in all three modes.
+The refund example `Issue a refund for $75.40.` requires interactive approval
+in any mode.
 
 Try `Look up product code "chair".` to exercise the product tool and its
 guardrails, or `How many company values do we have?` to search the handbook.

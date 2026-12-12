@@ -65,6 +65,8 @@ def create_prompt_guard_container(
     network_name = container_creation_context.network_names[0]
 
     staged_source_path = create_staged_source_directory(sandbox_context)
+    indicator_log_path = sandbox_context.host_logs_path / "prompt-guard" / "indicators"
+    indicator_log_path.mkdir(parents=True, exist_ok=True)
 
     local_models_directory = specification.settings.get("local_models_directory")
     local_models_dir_path = (
@@ -87,6 +89,8 @@ def create_prompt_guard_container(
         [
             "--volume",
             f"{staged_source_path}:{_GUEST_SOURCE_DIR}:ro",
+            "--mount",
+            f"type=bind,source={indicator_log_path},target=/prompt-guard-indicators",
         ]
     )
 

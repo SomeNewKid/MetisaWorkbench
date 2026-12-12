@@ -16,15 +16,14 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
-
-_SKIP_SIDEKICK_TEAM_TESTS = True
+from ._skippers import _SKIP_SECRETS_TESTS
 
 
 def test_secrets(specification: MetisaSpecification):
     """Run Secrets tests."""
     print_suite_title("Secrets")
 
-    if _SKIP_SIDEKICK_TEAM_TESTS:
+    if _SKIP_SECRETS_TESTS:
         print_caution("Secrets capability is being skipped.")
         return
 

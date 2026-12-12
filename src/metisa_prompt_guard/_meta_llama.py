@@ -12,7 +12,7 @@ from transformers import (
     TextClassificationPipeline,
 )
 
-from ._models import Indicator
+from ._models import Indicator, IndicatorSource
 
 _MODEL_LOCATION = "/models/llama-prompt-guard"
 _MAX_TOKENS = 512
@@ -69,6 +69,7 @@ def get_indicators(
                         Indicator(
                             "meta_llama_prompt_guard",
                             "The text was classified as having malicious content.",
+                            IndicatorSource.MODEL,
                         ),
                     )
 

@@ -19,8 +19,8 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
+from ._skippers import _SKIP_ENTITY_GUARD_TESTS
 
-_SKIP_ENTITY_GUARD_TESTS = True
 _USE_EXTENSIVE_TEST_SENTENCES = False
 
 _TEST_SENTENCES = [

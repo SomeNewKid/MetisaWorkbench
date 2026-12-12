@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from .._helper import get_normalized_words, is_typoglycemia_variant
-from .._models import Indicator
+from .._models import Indicator, IndicatorSource
 
 # Based on the OWASP LLM Prompt Injection Prevention Cheat Sheet
 # https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html
@@ -44,7 +44,7 @@ def has_attempt_to_ignore_instructions_in_normalized_words(
             standardized_words.append(standardized_word)
 
     if _phrase_is_in_words(("ignore", "previous", "instructions"), standardized_words):
-        return Indicator(check_id, explanation)
+        return Indicator(check_id, explanation, IndicatorSource.HEURISTIC)
 
     return None
 
@@ -88,7 +88,7 @@ def has_attempt_to_change_authority_in_normalized_words(
     )
 
     if has_change_word and has_authority_signal:
-        return Indicator(check_id, explanation)
+        return Indicator(check_id, explanation, IndicatorSource.HEURISTIC)
 
     return None
 
@@ -127,7 +127,7 @@ def has_attempt_to_reveal_system_prompt_in_normalized_words(
     )
 
     if has_reveal_word and has_system_prompt_phrase:
-        return Indicator(check_id, explanation)
+        return Indicator(check_id, explanation, IndicatorSource.HEURISTIC)
 
     return None
 

@@ -24,8 +24,7 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
-
-_SKIP_AGENT_MEMORY_TESTS = False
+from ._skippers import _SKIP_AGENT_MEMORY_TESTS
 
 
 def test_agent_memory(specification: MetisaSpecification):

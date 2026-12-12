@@ -4,6 +4,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from ._checker import run_checks
+from ._classification_logger import log_classification
 from ._koala_moderation import initialize_classifier as initialize_koala_classifier
 from ._meta_llama import initialize_classifier as initialize_llama_classifier
 from ._moderator import get_labels
@@ -93,6 +94,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
                 )
                 return
 
+            log_classification(text, indicators)
             result = {"indicators": [item.check_id for item in indicators]}
             response_payload = json.dumps(result)
         elif self.path == "/moderate":

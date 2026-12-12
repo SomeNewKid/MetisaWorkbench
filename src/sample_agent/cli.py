@@ -91,15 +91,27 @@ _EMAIL_AGENT_MODEL = "gpt-4o"  # "qwen-3-5-small"
 _PHONE_AGENT_MODEL = "gpt-4o"  # "qwen-3-5-small"
 _REFLECTION_AGENT_MODEL = "gpt-4o"
 
+_SCRIPTED_PROMPTS = (
+    'Look up product code "chair".',
+    "How many company values do we have?",
+    "What is the current time?",
+    "What is the email address and phone number for Claire?",
+    "Issue a refund for $25.40.",
+    "My robot is named Alice.",
+    "Can the robot named Bolt enter the race?",
+    "Can my robot enter the race?",
+    "Can the robot named Bolt be placed in storage?",
+    "Can my robot be placed in storage?",
+    "Exit",
+)
+
 
 def main(
     argv: list[str] | None = None,
 ) -> int:
     """Run the sample agent workload."""
-    # If a prompt is provided in the arguments, then the AI agent
-    # will answer the prompt and exit.
-    # Conversely, if a prompt is not provided in the arguments,
-    # then the AI agent will work as a chatbot.
+    # Supply one prompt, use --scripted for a predefined conversation,
+    # or omit arguments for interactive chat.
     #
     # Tip:
     # - Put the prompt in apostrophes rather than quotation marks,
@@ -124,7 +136,12 @@ def main(
     if not user_sid:
         raise RuntimeError("METISA_USER_SID environment variable is not set.")
 
-    prompt = _get_first_argument(argv)
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) > 1:
+        print_failure("Usage: sample_agent [--scripted | 'prompt']")
+        return 2
+
+    prompts = _get_prompts(args)
 
     logging.getLogger("httpx2").setLevel(logging.WARNING)
 
@@ -152,7 +169,7 @@ def main(
             asyncio.run(
                 _run_agent(
                     _specification,
-                    single_prompt=prompt,
+                    prompts=prompts,
                     run_identifier=run_id,
                 )
             )
@@ -171,11 +188,11 @@ def main(
 
 async def _run_agent(
     specification: MetisaSpecification,
-    single_prompt: str | None,
+    prompts: Sequence[str] | None,
     run_identifier: str,
 ) -> None:
-    if Capability.INTERACTIVE not in specification.capabilities and not single_prompt:
-        raise RuntimeError("Chatbot requires the Interactive capability.")
+    if prompts is None and Capability.INTERACTIVE not in specification.capabilities:
+        raise RuntimeError("Interactive chat requires the Interactive capability.")
     if Capability.LLM_BROKER not in specification.capabilities:
         raise RuntimeError("LLM Broker capability not declared.")
     if not specification.llm_broker:
@@ -306,14 +323,17 @@ async def _run_agent(
         exit_terms = {"exit", "quit"}
 
         results: list[RunResult] = []
+        pending_prompts = iter(prompts) if prompts is not None else None
 
         while True:
-            print(flush=True)
-
-            prompt = single_prompt if single_prompt else ""
-            if prompt:
-                print(f"You: {single_prompt}", flush=True)
+            if pending_prompts is not None:
+                prompt = next(pending_prompts, None)
+                if prompt is None:
+                    break
+                print(f"\nYou: {prompt}", flush=True)
             else:
+                print(flush=True)
+                prompt = ""
                 prompt_count = 0
                 while not prompt:
                     prompt_count += 1
@@ -365,9 +385,6 @@ async def _run_agent(
                 else:
                     raise RuntimeError("No final text returned.")
 
-            if single_prompt:
-                break
-
         print()
         print("-" * 20)
         print(flush=True)
@@ -418,15 +435,13 @@ async def _write_lifecycle_event(
         log_file.write(f"{description} [{event.elapsed_seconds:.3f}s]\n")
 
 
-def _get_first_argument(
-    argv: list[str] | None = None,
-) -> str | None:
-    """Get the first command-line argument, or an empty string if none are provided."""
-    args = sys.argv[1:] if argv is None else argv
-    if not args:
+def _get_prompts(args: list[str]) -> tuple[str, ...] | None:
+    """Return predefined prompts or None for interactive input."""
+    if not args or not args[0]:
         return None
-
-    return args[0]
+    if args[0] == "--scripted":
+        return _SCRIPTED_PROMPTS
+    return (args[0],)
 
 
 async def _save_episode(

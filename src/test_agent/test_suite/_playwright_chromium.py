@@ -18,8 +18,7 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
-
-_SKIP_PLAYWRIGHT_CHROMIUM_TESTS = False
+from ._skippers import _SKIP_PLAYWRIGHT_CHROMIUM_TESTS
 
 
 def test_playwright_chromium(specification: MetisaSpecification):

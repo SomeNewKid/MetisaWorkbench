@@ -21,8 +21,7 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
-
-_SKIP_JINA_READER_TESTS = False
+from ._skippers import _SKIP_JINA_READER_TESTS
 
 
 def test_jina_reader(specification: MetisaSpecification):

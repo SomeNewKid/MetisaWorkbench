@@ -25,8 +25,8 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
+from ._skippers import _SKIP_RESTAURANT_SIDEKICK_TESTS
 
-_SKIP_RESTAURANT_SIDEKICK_TESTS = True
 _RESTAURANT_BASE_URL = "http://metisa-restaurant-sidekick:8000"
 
 

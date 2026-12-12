@@ -25,8 +25,8 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
+from ._skippers import _SKIP_CINEMA_SIDEKICK_TESTS
 
-_SKIP_CINEMA_SIDEKICK_TESTS = True
 _CINEMA_BASE_URL = "http://metisa-cinema-sidekick:8000"
 
 

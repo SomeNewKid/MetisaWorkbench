@@ -18,8 +18,7 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
-
-_SKIP_PROMPT_GUARD_TESTS = True
+from ._skippers import _SKIP_PROMPT_GUARD_TESTS
 
 
 def test_prompt_guard(specification: MetisaSpecification):

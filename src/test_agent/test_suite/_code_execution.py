@@ -20,8 +20,7 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
-
-_SKIP_CODE_EXECUTION_TESTS = False
+from ._skippers import _SKIP_CODE_EXECUTION_TESTS
 
 
 def test_code_execution(specification: MetisaSpecification):

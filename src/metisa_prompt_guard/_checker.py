@@ -11,7 +11,7 @@ from ._checks._direct_prompt_injections import (
 )
 from ._helper import get_normalized_words
 from ._meta_llama import get_indicators
-from ._models import Indicator
+from ._models import Indicator, IndicatorSource
 
 CheckFunction = Callable[[Sequence[str]], Indicator | None]
 
@@ -36,8 +36,9 @@ def run_checks(
     except Exception as error:
         # Ensure that, if an error occurs, we don't return an empty list of indicators,
         # which would incorrectly indicate that no issues were found.
-        print("Exception occurred during run_checks:", str(error))
-        indicators.append(Indicator("checker_exception", f"{error}"))
+        indicators.append(
+            Indicator("checker_exception", f"{error}", IndicatorSource.ERROR)
+        )
     return tuple(indicators)
 
 

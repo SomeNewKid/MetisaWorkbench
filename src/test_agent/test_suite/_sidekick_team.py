@@ -50,8 +50,8 @@ from .._sidekick_clothing._client import (
 from .._sidekick_gift._client import (
     create_gift_connection,
 )
+from ._skippers import _SKIP_SIDEKICK_TEAM_TESTS
 
-_SKIP_SIDEKICK_TEAM_TESTS = False
 _CINEMA_BASE_URL = "http://metisa-cinema-sidekick:8000"
 _RESTAURANT_BASE_URL = "http://metisa-restaurant-sidekick:8000"
 _WEATHER_BASE_URL = "http://metisa-weather-sidekick:8000"

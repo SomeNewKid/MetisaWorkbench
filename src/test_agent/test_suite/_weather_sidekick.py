@@ -22,8 +22,8 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
+from ._skippers import _SKIP_WEATHER_SIDEKICK_TESTS
 
-_SKIP_WEATHER_SIDEKICK_TESTS = True
 _WEATHER_BASE_URL = "http://metisa-weather-sidekick:8000"
 
 

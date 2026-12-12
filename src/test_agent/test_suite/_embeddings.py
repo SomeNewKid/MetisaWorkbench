@@ -19,8 +19,7 @@ from .._helper import (
     print_success,
     print_suite_title,
 )
-
-_SKIP_EMBEDDINGS_TESTS = False
+from ._skippers import _SKIP_EMBEDDINGS_TESTS
 
 
 def test_embeddings(specification: MetisaSpecification):
