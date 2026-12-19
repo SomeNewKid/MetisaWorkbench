@@ -449,7 +449,7 @@ stops the run and cleans up if a limit is exceeded. The sample agent passes
 | `interactive` | Enables attached standard input. Requires `mcp_server`; the provided input helper screens text through MCP. |
 | `mcp_server` | Provides the tools and resources selected in `[mcp_server]`. Requires `network`, `prompt_guard`, and `entity_guard`. |
 | `prompt_guard` | Provides prompt injection checks and text moderation. Started alongside MCP or the LLM broker. |
-| `entity_guard` | Provides entity detection and anonymization. Started alongside MCP or the LLM broker. |
+| `entity_guard` | Provides entity detection and anonymization. Started alongside the MCP server. |
 | `jina_reader` | Provides web content extraction through Jina Reader. Requires `internet` and `mcp_server`. |
 | `playwright_chromium` | Starts a headless Chromium sidecar and permits the workload's bundled Playwright driver. Requires `network` and a compatible Playwright dependency in the workload. Use with `http_server` for browser tests of a local site. |
 | `http_server` | Serves an ASP.NET Core 8 application on the internal workload network. Requires `network`. |
@@ -458,7 +458,7 @@ stops the run and cleans up if a limit is exceeded. The sample agent passes
 | `metisa_sidekick` | Stages the shared A2A Python package. Declare `a2a-sdk` in the workload's `dependencies`. |
 | `cinema_sidekick`, `restaurant_sidekick`, `weather_sidekick` | Start the configured A2A sidecars on the workload network. Each uses a matching TOML table with `module_name`. |
 | `llm_server` | Runs a llama.cpp container for each model in `[llm_server].models`. Requires `network`; use with the broker for workload access. |
-| `llm_broker` | Routes requests to configured local model aliases and online OpenAI models. Requires `network`, `prompt_guard`, and `entity_guard`. |
+| `llm_broker` | Routes requests to configured local model aliases and online OpenAI models. Requires `network` and `prompt_guard`. |
 | `documents` | Serves files staged from `[documents].local_directory` through Nginx. |
 | `docling` | Converts documents to Markdown and chunks. Requires `mcp_server` and `documents`. |
 | `qdrant` | Provides a vector database for retrieval. |

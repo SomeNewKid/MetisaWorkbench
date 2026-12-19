@@ -11,7 +11,7 @@ from metisa_common.specification_models import Capability, SpecificationValidati
 def test_missing_llm_broker_table() -> None:
     toml = """
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
     """
     specification = parse_specification(toml)
     assert Capability.LLM_BROKER in specification.capabilities
@@ -22,7 +22,7 @@ def test_llm_broker_missing_environs() -> None:
     """Treat a table without environment declarations as absent."""
     toml = """
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
     """
@@ -34,7 +34,7 @@ def test_llm_broker_invalid_if_no_network_capability() -> None:
     """Reject the capability even when no broker table is supplied."""
     toml = """
         agent_name = "sample_agent"
-        capabilities = ["llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["llm_broker", "prompt_guard"]
     """
     with pytest.raises(SpecificationValidationError, match="requires.*network"):
         _ = parse_specification(toml)
@@ -50,10 +50,25 @@ def test_llm_broker_invalid_if_no_prompt_guard_capability() -> None:
         _ = parse_specification(toml)
 
 
+def test_llm_broker_valid_without_entity_guard() -> None:
+    """Allow a broker with network access and Prompt Guard alone."""
+    toml = """
+        agent_name = "sample_agent"
+        capabilities = ["network", "llm_broker", "prompt_guard"]
+
+        [llm_broker]
+        local_models = ["qwen-3-5-small"]
+        online_models = []
+    """
+    specification = parse_specification(toml)
+    assert specification.llm_broker is not None
+    assert Capability.ENTITY_GUARD not in specification.capabilities
+
+
 def test_llm_broker_valid_if_no_llm_broker_capability() -> None:
     toml = """
         agent_name = "sample_agent"
-        capabilities = ["network", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "prompt_guard"]
 
         [llm_broker]
         environs = []
@@ -66,7 +81,7 @@ def test_llm_broker_valid_if_no_llm_broker_capability() -> None:
 def test_llm_broker_with_unknown_key(key: str) -> None:
     toml = f"""
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
         {key} = []
@@ -80,7 +95,7 @@ def test_llm_broker_empty_environs() -> None:
     """Accept empty broker environs without requiring the MCP capability."""
     toml = """
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
         environs = []
@@ -145,7 +160,7 @@ def test_llm_broker_environs_with_invalid_item(item: str) -> None:
     """Reject invalid items among otherwise valid environment declarations."""
     toml = f"""
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
         environs = ["VALID=value", {item}, "ALSO_VALID=value"]
@@ -163,7 +178,7 @@ def test_llm_broker_not_iterable_environs(environs: str) -> None:
     """Require the environment declarations field to be an array."""
     toml = f"""
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
         environs = {environs}
@@ -177,7 +192,7 @@ def test_llm_broker_missing_secrets() -> None:
     """Default omitted broker secrets to an empty collection."""
     toml = """
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
         environs = []
@@ -191,7 +206,7 @@ def test_llm_broker_empty_secrets() -> None:
     """Recognize a broker table containing only an empty secrets list."""
     toml = """
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
         secrets = []
@@ -207,7 +222,7 @@ def test_llm_broker_only_secrets() -> None:
     """Hydrate broker secrets without requiring environs or an MCP server."""
     toml = """
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
         secrets = ["OPENAI_API_KEY=${host:OPENAI_API_KEY}"]
@@ -263,7 +278,7 @@ def test_llm_broker_secrets_accept_reserved_names(name: str) -> None:
     """Allow secret names that are reserved for environment declarations."""
     toml = f"""
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
         secrets = ["{name}=value"]
@@ -281,7 +296,7 @@ def test_llm_broker_secrets_with_invalid_item(item: str) -> None:
     """Reject an invalid secret among otherwise valid broker declarations."""
     toml = f"""
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
         secrets = ["VALID=value", {item}, "ALSO_VALID=value"]
@@ -299,7 +314,7 @@ def test_llm_broker_not_iterable_secrets(secrets: str) -> None:
     """Require broker secret declarations to be an array."""
     toml = f"""
         agent_name = "sample_agent"
-        capabilities = ["network", "llm_broker", "prompt_guard", "entity_guard"]
+        capabilities = ["network", "llm_broker", "prompt_guard"]
 
         [llm_broker]
         secrets = {secrets}

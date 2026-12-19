@@ -325,10 +325,6 @@ def _validate_llm_broker_specification(
             raise SpecificationValidationError(
                 '"llm_broker" capability requires "prompt_guard" capability.'
             )
-        if Capability.ENTITY_GUARD not in capabilities:
-            raise SpecificationValidationError(
-                '"llm_broker" capability requires "entity_guard" capability.'
-            )
 
     if llm_broker_specification is None:
         return

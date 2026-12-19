@@ -340,6 +340,7 @@ def run_metisa_container_workload_in_sandbox(
             )
             _start_docker_container(prompt_guard_container)
 
+        if sandbox_requirements.is_mcp_server_required:
             _create_entity_guard_container(
                 specification,
                 sandbox_context,

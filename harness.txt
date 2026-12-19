@@ -1,0 +1,37 @@
+User input
+    │
+    ▼
+Input guardrails
+    │
+    ▼
+Build model context ◄─────────────────┐
+    │                                 │
+    ▼                                 │
+Pre-model guardrails                  │
+    │                                 │
+    ▼                                 │
+Language model                        │
+    │                                 │
+    ▼                                 │
+Post-model guardrails                 │
+    │                                 │
+    ▼                                 │
+Tool calls?──Yes──┐                   │
+    │             │                   │
+    No            ▼                   │
+    │      Pre-tool guardrails        │
+    │             │                   │
+    │             ▼                   │
+    │      Execute tool               │
+    │             │                   │
+    │             ▼                   │
+    │      Post-tool guardrails       │
+    │             │                   │
+    │             ▼                   │
+    │      Record results ────────────┘
+    │
+    ▼
+Output guardrails
+    │
+    ▼
+Final response
