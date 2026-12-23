@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
@@ -55,6 +56,9 @@ from ._tools._anonymize_entities_in_text_tool import (
 from ._tools._convert_document_to_markdown_tool import (
     convert_document_to_markdown,
 )
+from ._tools._execute_database_query_tool import (
+    execute_database_query,
+)
 from ._tools._execute_starlark_code_tools import (
     execute_starlark_code,
 )
@@ -67,6 +71,9 @@ from ._tools._get_bom_station_observation_tool import (
 from ._tools._get_classification_indicators_tool import (
     get_classification_indicators,
 )
+from ._tools._get_database_schema_tool import (
+    get_database_schema,
+)
 from ._tools._get_keyword_chunks_from_document_tool import (
     get_keyword_chunks_from_document,
 )
@@ -78,6 +85,9 @@ from ._tools._get_semantic_chunks_from_document_tool import (
 )
 from ._tools._get_title_from_url_tool import (
     get_title_from_url,
+)
+from ._tools._list_database_tables_tool import (
+    list_database_tables,
 )
 from ._tools._read_content_from_url_tool import (
     read_content_from_url,
@@ -99,6 +109,8 @@ from ._tools._test_greeting_3_tool import (
 )
 
 _MCP_SERVER_PORT = 8000
+
+_LOGGER = logging.getLogger(__name__)
 
 
 root_directory = Path(__file__).parent
@@ -175,14 +187,17 @@ TOOL_REGISTRY = _create_tool_registry(
     [
         anonymize_entities_in_text,
         convert_document_to_markdown,
+        execute_database_query,
         execute_starlark_code,
         get_active_items_from_database,
         get_bom_station_observation,
         get_classification_indicators,
+        get_database_schema,
         get_keyword_chunks_from_document,
         get_semantic_chunks_from_document,
         get_moderation_labels,
         get_title_from_url,
+        list_database_tables,
         read_content_from_url,
         retrieve_content_from_document,
         test_greeting_2,
@@ -265,6 +280,10 @@ async def _call_tool(
             is_error=True,
         )
     except Exception:
+        _LOGGER.exception(
+            "MCP tool execution failed: %s",
+            tool_name,
+        )
         content = types.TextContent(text="Tool execution failed.")
         return types.CallToolResult(
             content=[content],

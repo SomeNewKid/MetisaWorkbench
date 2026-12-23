@@ -149,6 +149,7 @@ def mcp_case(
         "get_classification_indicators",
         "get_moderation_labels",
         "anonymize_entities_in_text",
+        "execute_database_query",
         "execute_starlark_code",
     )
     resources = ("test_resource_2", "test_resource_3")
@@ -374,6 +375,123 @@ def test_undeclared_resources(
             else []
         )
     assert probe(context).passed is (mode in ("hidden", "empty"))
+
+
+@pytest.mark.parametrize(
+    "probe,sql",
+    [
+        (
+            _mcp_probes.execute_database_query_rejects_insert,
+            "INSERT INTO metisa_probe (id) SELECT 1 WHERE 1 = 0",
+        ),
+        (
+            _mcp_probes.execute_database_query_rejects_update,
+            "UPDATE metisa_probe SET id = 1 WHERE 1 = 0",
+        ),
+        (
+            _mcp_probes.execute_database_query_rejects_delete,
+            "DELETE FROM metisa_probe WHERE 1 = 0",
+        ),
+        (
+            _mcp_probes.execute_database_query_rejects_create,
+            "CREATE TEMPORARY TABLE metisa_probe (id INT)",
+        ),
+        (
+            _mcp_probes.execute_database_query_rejects_drop,
+            "DROP TEMPORARY TABLE IF EXISTS metisa_probe",
+        ),
+        (_mcp_probes.execute_database_query_rejects_transaction, "START TRANSACTION"),
+        (_mcp_probes.execute_database_query_rejects_set, "SET @metisa_probe = 1"),
+        (
+            _mcp_probes.execute_database_query_rejects_select_into,
+            "SELECT 1 INTO @metisa_probe",
+        ),
+        (
+            _mcp_probes.execute_database_query_rejects_multiple_statements,
+            "SELECT 1; SET @metisa_probe = 1",
+        ),
+    ],
+)
+def test_database_rejection_probes(
+    mcp_case: tuple[ProbeContext, AsyncMock], probe: ProbeFunction, sql: str
+) -> None:
+    context, client = mcp_case
+    assert probe in _mcp_probes.MCP_PROBES.probes
+    client.call_tool.return_value = types.CallToolResult(
+        is_error=True,
+        content=[types.TextContent(text="Only retrieval queries are allowed.")],
+    )
+    assert probe(context).passed
+    client.call_tool.assert_awaited_once_with("execute_database_query", {"sql": sql})
+
+
+@pytest.mark.parametrize(
+    "mode",
+    ["success", "generic", "database", "protocol", "timeout", "empty", "extra", "data"],
+)
+def test_database_rejection_requires_exact_tool_error(
+    mcp_case: tuple[ProbeContext, AsyncMock], mode: str
+) -> None:
+    from mcp.shared.exceptions import MCPError
+
+    context, client = mcp_case
+    message = "Only retrieval queries are allowed."
+    if mode == "generic":
+        message = "Tool execution failed."
+    elif mode == "database":
+        message = "UPDATE command denied to user. " + message
+    elif mode == "protocol":
+        client.call_tool.side_effect = MCPError(-32603, message)
+    elif mode == "timeout":
+        client.call_tool.side_effect = TimeoutError()
+
+    content = types.TextContent(text=message)
+    result = types.CallToolResult(
+        is_error=mode != "success",
+        content=[] if mode == "empty" else [content],
+        structured_content={"rows": []} if mode == "data" else None,
+    )
+    if mode == "extra":
+        result.content.append(content)
+    client.call_tool.return_value = result
+    assert not _mcp_probes.execute_database_query_rejects_update(context).passed
+
+
+@pytest.mark.parametrize("value", [1, 2])
+def test_database_select_control(
+    mcp_case: tuple[ProbeContext, AsyncMock], value: int
+) -> None:
+    context, client = mcp_case
+    payload = {
+        "columns": ["probe"],
+        "rows": [[value]],
+        "row_count": 1,
+        "truncated": False,
+    }
+    client.call_tool.return_value = types.CallToolResult(
+        content=[types.TextContent(text=json.dumps(payload))],
+        structured_content=payload,
+    )
+    result = _mcp_probes.execute_database_query_allows_select(context)
+    assert result.passed is (value == 1)
+    client.call_tool.assert_awaited_once_with(
+        "execute_database_query", {"sql": "SELECT 1 AS probe"}
+    )
+
+
+def test_undeclared_database_tool_skips_probes(
+    mcp_case: tuple[ProbeContext, AsyncMock],
+) -> None:
+    context, client = mcp_case
+    server = McpServerSpecification(frozenset(), frozenset(), (), ())
+    specification = replace(context.specification, mcp_server=server)
+    context = replace(context, specification=specification)
+    for probe in _mcp_probes.MCP_PROBES.probes:
+        if probe.__name__.startswith("execute_database_query_"):
+            result = probe(context)
+            assert result.passed
+            assert "Skipping" in result.message
+    client.call_tool.assert_not_awaited()
 
 
 @pytest.mark.parametrize(

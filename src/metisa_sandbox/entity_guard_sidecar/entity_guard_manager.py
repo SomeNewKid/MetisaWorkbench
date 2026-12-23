@@ -8,6 +8,7 @@ from pathlib import Path
 
 from metisa_common.specification_helper import (
     generate_image_tag,
+    resolve_environs,
 )
 from metisa_common.specification_models import (
     MetisaSpecification,
@@ -67,6 +68,8 @@ def create_entity_guard_container(
     staged_source_path = create_staged_source_directory(sandbox_context)
 
     environs: list[str] = []
+    if specification.entity_guard is not None:
+        environs = resolve_environs(specification.entity_guard.environs)
 
     arguments = [
         "--name",

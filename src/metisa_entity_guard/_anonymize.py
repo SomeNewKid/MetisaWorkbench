@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import cache
 from threading import Lock
 
@@ -16,6 +17,7 @@ from presidio_anonymizer import AnonymizerEngine
 from presidio_anonymizer.entities import OperatorConfig
 from presidio_anonymizer.entities import RecognizerResult as AnonymizerRecognizerResult
 
+_EXCLUDED_ENTITIES_ENV = "METISA_ENTITY_GUARD_EXCLUDED_ENTITIES"
 _ANALYZER_LOCK = Lock()
 _ANONYMIZER_LOCK = Lock()
 
@@ -41,6 +43,13 @@ def anonymize(
             "AU_MEDICARE",  # Medicare number
             "COARSE_NUMBER",
         ]
+
+    excluded = _get_excluded_entities()
+    if excluded:
+        entities = [entity for entity in entities if entity not in excluded]
+        # Presidio treats an empty list as a request for all recognizers.
+        if not entities:
+            return text
 
     with _ANALYZER_LOCK:
         analyzer = _get_analyzer()
@@ -89,6 +98,11 @@ def initialize_anonymizer_engine() -> None:
         _ = _get_analyzer()
     with _ANONYMIZER_LOCK:
         _ = _get_anonymizer_engine()
+
+
+def _get_excluded_entities() -> set[str]:
+    value = os.environ.get(_EXCLUDED_ENTITIES_ENV, "")
+    return {name.strip().upper() for name in value.split(",") if name.strip()}
 
 
 # This is a purposely coarse number recognizer,

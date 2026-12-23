@@ -8,6 +8,7 @@ from pathlib import Path
 
 from metisa_common.specification_helper import (
     generate_image_tag,
+    resolve_environs,
 )
 from metisa_common.specification_models import (
     MetisaSpecification,
@@ -74,6 +75,8 @@ def create_prompt_guard_container(
     )
 
     environs: list[str] = []
+    if specification.prompt_guard is not None:
+        environs = resolve_environs(specification.prompt_guard.environs)
 
     arguments = [
         "--name",

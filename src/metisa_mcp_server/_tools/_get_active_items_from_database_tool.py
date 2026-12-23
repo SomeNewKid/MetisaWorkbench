@@ -19,12 +19,14 @@ _MARIADB_CREDENTIALS_SECRET_NAME = "SANDBOX_TESTER_MARIADB_CREDENTIALS"
 _DEFAULT_MARIADB_HOST = "metisa-haproxy"
 _DEFAULT_MARIADB_PORT = 3306
 _DEFAULT_MARIADB_DATABASE = "agent_allowed"
+
 _ACTIVE_ITEMS_QUERY = """
 SELECT id, item_key, title, status, notes, quantity, created_at, updated_at
 FROM items
 WHERE status = 'active'
 ORDER BY id
 """
+
 _TOOL_RESULT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -81,7 +83,7 @@ def _execute_tool() -> dict[str, object]:
         if not username:
             raise RuntimeError("Database username missing.")
     except Exception as error:
-        raise RuntimeError("Environment variables error: {error}") from error
+        raise RuntimeError("Could not read MariaDB credentials.") from error
 
     try:
         maria_db_host = os.environ.get(

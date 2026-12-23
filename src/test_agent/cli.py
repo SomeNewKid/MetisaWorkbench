@@ -1,4 +1,4 @@
-"""Command-line interface for the application."""
+"""Command-line interface for the Test Agent."""
 
 from __future__ import annotations
 

@@ -24,6 +24,7 @@ dependencies = [
     "qdrant-client==1.19.1",
     "requests==2.34.2",
     "spacy==3.8.16",
+    "sqlglot==30.41.0",
     "torch==2.14.1",
     "transformers==5.19.0",
     "unidecode==1.4.0",

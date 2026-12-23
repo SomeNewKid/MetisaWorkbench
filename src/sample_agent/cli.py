@@ -1,4 +1,4 @@
-"""Command-line interface for the application."""
+"""Command-line interface for the Sample Agent."""
 
 from __future__ import annotations
 
@@ -51,7 +51,9 @@ from ._helper import (
     print_failure,
     print_success,
 )
-from ._mcp_server import get_mcp_server as get_local_mcp_server
+from ._mcp_server import (
+    get_mcp_server as get_local_mcp_server,
+)
 from ._memory import (
     get_all_memories,
     get_episode,
@@ -306,7 +308,7 @@ async def _run_agent(
 
         main_agent = AgentDefinition(
             name="sample_agent",
-            description="Example agent",  # Description really only used for sub-agents
+            description="Sample agent",  # Description really only used for sub-agents
             model=_CHATBOT_AGENT_MODEL,
             instructions=complete_instructions,
             tools=tools,

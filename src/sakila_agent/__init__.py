@@ -1,0 +1,1 @@
+"""Sakila Agent CLI package."""

@@ -28,6 +28,7 @@ from .specification_models import (
     DoclingSpecification,
     DocumentsSpecification,
     EmbeddingsSpecification,
+    EntityGuardSpecification,
     HaproxyBackend,
     HaproxySpecification,
     HttpServerSpecification,
@@ -41,6 +42,7 @@ from .specification_models import (
     OpenTelemetrySpecification,
     PlaywrightChromiumSpecification,
     PostgreSqlSpecification,
+    PromptGuardSpecification,
     QdrantSpecification,
     SidekickSpecification,
     SpecificationValidationError,
@@ -389,6 +391,8 @@ def _create_metisa_specification(
             "llm_broker",
             "llm_server",
             "mcp_server",
+            "prompt_guard",
+            "entity_guard",
             "jina_reader",
             "code_execution",
             "docling",
@@ -421,6 +425,8 @@ def _create_metisa_specification(
     llm_server = _get_llm_server_specification(toml)
     llm_broker = _get_llm_broker_specification(toml)
     mcp_server = _get_mcp_server_specification(toml)
+    prompt_guard = _get_prompt_guard_specification(toml)
+    entity_guard = _get_entity_guard_specification(toml)
     jina_reader = _get_jina_reader_specification(toml)
     code_execution = _get_code_execution_specification(toml)
     docling = _get_docling_specification(toml)
@@ -448,6 +454,8 @@ def _create_metisa_specification(
         llm_server=llm_server,
         llm_broker=llm_broker,
         mcp_server=mcp_server,
+        prompt_guard=prompt_guard,
+        entity_guard=entity_guard,
         jina_reader=jina_reader,
         code_execution=code_execution,
         docling=docling,
@@ -969,6 +977,40 @@ def _get_llm_model(
         raise SpecificationValidationError(error)
 
     return LlmModel(alias, repo, revision, filename)
+
+
+def _get_prompt_guard_specification(
+    toml: dict[str, object],
+) -> PromptGuardSpecification | None:
+    prompt_guard = toml.get("prompt_guard")
+    if not prompt_guard:
+        return None
+
+    if not isinstance(prompt_guard, dict):
+        raise SpecificationValidationError(
+            "TOML specification prompt_guard must be a table."
+        )
+
+    _validate_known_keys(prompt_guard, "prompt_guard", frozenset({"environs"}))
+    environs = _get_environs(prompt_guard, "Prompt Guard environs")
+    return PromptGuardSpecification(environs=environs)
+
+
+def _get_entity_guard_specification(
+    toml: dict[str, object],
+) -> EntityGuardSpecification | None:
+    entity_guard = toml.get("entity_guard")
+    if not entity_guard:
+        return None
+
+    if not isinstance(entity_guard, dict):
+        raise SpecificationValidationError(
+            "TOML specification entity_guard must be a table."
+        )
+
+    _validate_known_keys(entity_guard, "entity_guard", frozenset({"environs"}))
+    environs = _get_environs(entity_guard, "Entity Guard environs")
+    return EntityGuardSpecification(environs=environs)
 
 
 def _get_mcp_server_specification(

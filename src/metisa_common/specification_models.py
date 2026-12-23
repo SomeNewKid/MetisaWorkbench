@@ -80,6 +80,22 @@ class MetisaSpecification:
     weather_sidekick: SidekickSpecification | None
     cinema_sidekick: SidekickSpecification | None = None
     restaurant_sidekick: SidekickSpecification | None = None
+    prompt_guard: PromptGuardSpecification | None = None
+    entity_guard: EntityGuardSpecification | None = None
+
+
+@dataclass(frozen=True)
+class PromptGuardSpecification:
+    """Represents the Prompt Guard section of the Metisa specification."""
+
+    environs: frozenset[str]
+
+
+@dataclass(frozen=True)
+class EntityGuardSpecification:
+    """Represents the Entity Guard section of the Metisa specification."""
+
+    environs: frozenset[str]
 
 
 @dataclass(frozen=True)

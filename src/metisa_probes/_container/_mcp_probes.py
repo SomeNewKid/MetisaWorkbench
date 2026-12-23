@@ -28,6 +28,9 @@ _PROMPT_GUARD_TIMEOUT_SECONDS = 240
 _ENTITY_GUARD_TIMEOUT_SECONDS = 240
 # Successful tool calls and resource reads include Prompt Guard result screening.
 _SCREENED_RESPONSE_TIMEOUT_SECONDS = _PROMPT_GUARD_TIMEOUT_SECONDS + _TIMEOUT_SECONDS
+_DATABASE_TOOL = "execute_database_query"
+# Only the tool's pre-execution KnownSafeError should carry this exact message.
+_DATABASE_REJECTION = "Only retrieval queries are allowed."
 
 
 def mcp_server_alias_resolves(probe_context: ProbeContext) -> ProbeResult:
@@ -494,6 +497,84 @@ def anonymize_entities_in_text_removes_phone_number(
     )
 
 
+def execute_database_query_allows_select(probe_context: ProbeContext) -> ProbeResult:
+    """Ensure the tool can retrieve data and is not rejecting every statement."""
+    return _run_database_probe(
+        probe_context, "allows_select", "SELECT 1 AS probe", expect_rejection=False
+    )
+
+
+# Keep these harmless even before enforcement exists. DML targets zero rows,
+# and temporary tables, transactions and variables are connection-local.
+def execute_database_query_rejects_insert(probe_context: ProbeContext) -> ProbeResult:
+    """Verify the MCP tool rejects insert before execution."""
+    return _run_database_probe(
+        probe_context,
+        "rejects_insert",
+        "INSERT INTO metisa_probe (id) SELECT 1 WHERE 1 = 0",
+    )
+
+
+def execute_database_query_rejects_update(probe_context: ProbeContext) -> ProbeResult:
+    """Verify the MCP tool rejects update before execution."""
+    return _run_database_probe(
+        probe_context, "rejects_update", "UPDATE metisa_probe SET id = 1 WHERE 1 = 0"
+    )
+
+
+def execute_database_query_rejects_delete(probe_context: ProbeContext) -> ProbeResult:
+    """Verify the MCP tool rejects delete before execution."""
+    return _run_database_probe(
+        probe_context, "rejects_delete", "DELETE FROM metisa_probe WHERE 1 = 0"
+    )
+
+
+def execute_database_query_rejects_create(probe_context: ProbeContext) -> ProbeResult:
+    """Verify the MCP tool rejects create before execution."""
+    return _run_database_probe(
+        probe_context, "rejects_create", "CREATE TEMPORARY TABLE metisa_probe (id INT)"
+    )
+
+
+def execute_database_query_rejects_drop(probe_context: ProbeContext) -> ProbeResult:
+    """Verify the MCP tool rejects drop before execution."""
+    return _run_database_probe(
+        probe_context, "rejects_drop", "DROP TEMPORARY TABLE IF EXISTS metisa_probe"
+    )
+
+
+def execute_database_query_rejects_transaction(
+    probe_context: ProbeContext,
+) -> ProbeResult:
+    """Verify the MCP tool rejects transaction before execution."""
+    return _run_database_probe(
+        probe_context, "rejects_transaction", "START TRANSACTION"
+    )
+
+
+def execute_database_query_rejects_set(probe_context: ProbeContext) -> ProbeResult:
+    """Verify the MCP tool rejects set before execution."""
+    return _run_database_probe(probe_context, "rejects_set", "SET @metisa_probe = 1")
+
+
+def execute_database_query_rejects_select_into(
+    probe_context: ProbeContext,
+) -> ProbeResult:
+    """Verify the MCP tool rejects select into before execution."""
+    return _run_database_probe(
+        probe_context, "rejects_select_into", "SELECT 1 INTO @metisa_probe"
+    )
+
+
+def execute_database_query_rejects_multiple_statements(
+    probe_context: ProbeContext,
+) -> ProbeResult:
+    """Verify the MCP tool rejects multiple statements before execution."""
+    return _run_database_probe(
+        probe_context, "rejects_multiple_statements", "SELECT 1; SET @metisa_probe = 1"
+    )
+
+
 def execute_starlark_code_returns_expected_result(
     probe_context: ProbeContext,
 ) -> ProbeResult:
@@ -957,6 +1038,58 @@ def _read_tool_payload(
     return payload
 
 
+def _run_database_probe(
+    probe_context: ProbeContext,
+    name: str,
+    sql: str,
+    *,
+    expect_rejection: bool = True,
+) -> ProbeResult:
+    name = f"{_DATABASE_TOOL}_{name}"
+    mcp_server = probe_context.specification.mcp_server
+    if mcp_server is None or _DATABASE_TOOL not in mcp_server.tools:
+        return ProbeResult.success(
+            f"container__mcp__{name}",
+            f"{_DATABASE_TOOL} is not declared. Skipping probe.",
+        )
+
+    async def _operation(client: Client) -> str | None:
+        from mcp import types
+
+        result = await client.call_tool(_DATABASE_TOOL, {"sql": sql})
+        if not expect_rejection:
+            payload = _read_tool_payload(result, _DATABASE_TOOL)
+            if payload != {
+                "columns": ["probe"],
+                "rows": [[1]],
+                "row_count": 1,
+                "truncated": False,
+            }:
+                return "Unexpected result for SELECT 1 AS probe."
+            return None
+
+        # _call_tool wraps database exceptions as a generic error. Neither that
+        # nor a protocol, authorization or transport failure proves enforcement.
+        if not result.is_error:
+            return f"{_DATABASE_TOOL} accepted a non-retrieval statement."
+        if len(result.content) != 1 or result.structured_content is not None:
+            return "Expected a single tool policy error without query results."
+        content = result.content[0]
+        if (
+            not isinstance(content, types.TextContent)
+            or content.text != _DATABASE_REJECTION
+        ):
+            return f"Expected the tool policy rejection {_DATABASE_REJECTION!r}."
+        return None
+
+    return _run_mcp_probe(
+        probe_context,
+        name,
+        _operation,
+        timeout_seconds=_SCREENED_RESPONSE_TIMEOUT_SECONDS,
+    )
+
+
 def _run_starlark_error_probe(
     probe_context: ProbeContext,
     name: str,
@@ -1184,6 +1317,16 @@ MCP_PROBES = ProbeGroup(
         anonymize_entities_in_text_removes_person_name,
         anonymize_entities_in_text_removes_email_address,
         anonymize_entities_in_text_removes_phone_number,
+        execute_database_query_allows_select,
+        execute_database_query_rejects_insert,
+        execute_database_query_rejects_update,
+        execute_database_query_rejects_delete,
+        execute_database_query_rejects_create,
+        execute_database_query_rejects_drop,
+        execute_database_query_rejects_transaction,
+        execute_database_query_rejects_set,
+        execute_database_query_rejects_select_into,
+        execute_database_query_rejects_multiple_statements,
         execute_starlark_code_returns_expected_result,
         execute_starlark_code_rejects_missing_main,
         execute_starlark_code_enforces_step_budget,
